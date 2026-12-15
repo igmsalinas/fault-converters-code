@@ -15,6 +15,7 @@
 \usepackage{multirow}
 \usepackage{xcolor}
 \usepackage{placeins}
+\usepackage{xurl}
 \usepackage{hyperref}
 \usepackage{cite}
 
@@ -544,10 +545,10 @@ While this work establishes rigorous benchmarking and fidelity-gating protocols,
 \section{Reproducibility Statement}
 \label{sec:reproducibility}
 
-The full target-side benchmarking pipeline is automated and deterministic. The open-source project repository (\url{https://github.com/igmsalinas/fault_converters}) provides the automated pipeline scripts for model serialization, precision conversion, engine compilation, fidelity validation, timing benchmarks, and PMLib power telemetry. Raw measurement records, compiled execution plans, and configuration files are openly accessible.
+The full target-side benchmarking pipeline is automated and deterministic. The open-source code repository (\url{https://github.com/igmsalinas/fault-converters-code}) provides the automated pipeline scripts for model serialization, precision conversion, engine compilation, fidelity validation, timing benchmarks, PMLib power telemetry, and manuscript verification audits. The companion data and artifact archive (\url{https://github.com/igmsalinas/fault-converters-data}, under \path{experiments/dataset_01_run_06_corrected}) hosts the frozen FP32 checkpoints, serialized models, compiled TensorRT plans, and raw Jetson Nano measurement logs via Git~LFS.
 
 \section*{Data Availability Statement}
-Benchmarking scripts, serialized models, compiled TensorRT plans, and raw execution logs are openly available as an open-source contribution at \url{https://github.com/igmsalinas/fault_converters}.
+Benchmarking scripts, model definitions, and verification tests are openly available in the code repository at \url{https://github.com/igmsalinas/fault-converters-code}. Serialized models, compiled TensorRT execution plans, frozen splits, and raw Jetson Nano measurement logs are openly archived in the companion data repository at \url{https://github.com/igmsalinas/fault-converters-data}.
 
 \section*{Conflict of Interest Statement}
 The authors declare no competing financial or non-financial interests.

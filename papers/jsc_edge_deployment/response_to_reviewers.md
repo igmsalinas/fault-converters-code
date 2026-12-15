@@ -10,7 +10,7 @@ Dear Editor and Reviewers,
 
 We sincerely thank the Editor and both Reviewers for their constructive, thoughtful, and encouraging evaluation of our manuscript. We are very pleased that Reviewer 1 finds the study clearly written, carefully executed, and suitable for the special issue, and that Reviewer 2 appreciates the breadth of the multi-architecture and multi-precision benchmark.
 
-We have carefully addressed every single point raised by both reviewers. All changes in the revised manuscript are highlighted in blue in the accompanying marked-up version, and all exact numbers and tables have been verified automatically against the persisted Jetson Nano measurement logs in our public repository. Below we provide a detailed point-by-point response referencing exact sections, tables, and page numbers of the revised manuscript.
+We have carefully addressed every single point raised by both reviewers. All changes in the revised manuscript are highlighted in blue in the accompanying marked-up version, and all exact numbers and tables have been verified automatically via our open-source code repository (`https://github.com/igmsalinas/fault-converters-code`) against the persisted Jetson Nano measurement logs archived in our companion data repository (`https://github.com/igmsalinas/fault-converters-data`). Below we provide a detailed point-by-point response referencing exact sections, tables, and page numbers of the revised manuscript.
 
 ---
 

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import pytest
 
 from scripts.audit_jsc_revision import (
@@ -12,8 +14,8 @@ from scripts.audit_jsc_revision import (
 )
 
 REQUIRES_EXPERIMENTS = pytest.mark.skipif(
-    not EXPERIMENT_DIR.exists(),
-    reason="Requires local experiments/dataset_01_run_06_corrected artifacts",
+    EXPERIMENT_DIR is None or not EXPERIMENT_DIR.exists(),
+    reason="Requires local or sibling fault-converters-data experiments/dataset_01_run_06_corrected artifacts",
 )
 
 
@@ -118,7 +120,35 @@ def test_revised_jsc_manuscript_passes_full_revision_audit() -> None:
 
 
 def test_revision_package_consistency_and_letter_hygiene() -> None:
-    """Verify main_marked.tex sync/highlights, GPU latency wording, and clean reviewer letters."""
+    """Verify main_marked.tex sync/highlights, GPU latency wording, repo split, and clean letters."""
     auditor = JSCRevisionAuditor()
     report = auditor.audit_revision_package()
     assert report.passed, "JoS revision package audit failed:\n" + "\n".join(report.errors)
+
+
+def test_resolve_experiment_dir_falls_back_to_sibling_data_repo(tmp_path: Path) -> None:
+    """When code repo has no experiments/, resolve sibling fault-converters-data/experiments."""
+    code_repo = tmp_path / "fault-converters-code"
+    code_repo.mkdir()
+    data_exp = tmp_path / "fault-converters-data" / "experiments" / "dataset_01_run_06_corrected"
+    probe_dir = data_exp / "carla_conv1d"
+    probe_dir.mkdir(parents=True)
+    (probe_dir / "model_config.json").write_text('{"name": "carla_conv1d"}', encoding="utf-8")
+
+    resolved = JSCRevisionAuditor.resolve_experiment_dir(code_repo)
+    assert resolved == data_exp
+
+
+def test_resolve_experiment_dir_ignores_unhydrated_lfs_pointer(tmp_path: Path) -> None:
+    """Unhydrated Git LFS pointer stubs must not be treated as materialized artifacts."""
+    code_repo = tmp_path / "fault-converters-code"
+    code_repo.mkdir()
+    data_exp = tmp_path / "fault-converters-data" / "experiments" / "dataset_01_run_06_corrected"
+    probe_dir = data_exp / "carla_conv1d"
+    probe_dir.mkdir(parents=True)
+    (probe_dir / "model_config.json").write_text(
+        "version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 123\n",
+        encoding="utf-8",
+    )
+
+    assert JSCRevisionAuditor.resolve_experiment_dir(code_repo) is None

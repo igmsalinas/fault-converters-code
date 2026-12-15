@@ -20,8 +20,8 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 
 ROOT = Path(__file__).resolve().parents[1]
-EXPERIMENT_DIR = ROOT / "experiments" / "dataset_01_run_06_corrected"
 PAPER_DIR = ROOT / "papers" / "jsc_edge_deployment"
+EXPERIMENT_RELPATH = Path("experiments") / "dataset_01_run_06_corrected"
 
 N_TEST_POS = 748
 N_TEST_NEG = 520
@@ -202,12 +202,40 @@ class SensitivityAnalyzer:
 class JSCRevisionAuditor:
     """Extracts ground-truth artifacts and audits the revised JoS manuscript."""
 
+    @staticmethod
+    def _is_materialized_experiment_dir(candidate: Path) -> bool:
+        """Return True only when ``candidate`` contains hydrated JSON artifacts (not LFS pointers)."""
+        probe = candidate / "carla_conv1d" / "model_config.json"
+        if not probe.is_file():
+            return False
+        try:
+            head = probe.read_text(encoding="utf-8", errors="replace")[:128].lstrip()
+        except OSError:
+            return False
+        if head.startswith("version https://git-lfs.github.com/spec/"):
+            return False
+        return head.startswith("{")
+
+    @classmethod
+    def resolve_experiment_dir(cls, repo_root: Path = ROOT) -> Optional[Path]:
+        """Resolve ``dataset_01_run_06_corrected`` locally or in sibling ``fault-converters-data``."""
+        root = Path(repo_root)
+        candidates = (
+            root / EXPERIMENT_RELPATH,
+            root.parent / "fault-converters-data" / EXPERIMENT_RELPATH,
+        )
+        for cand in candidates:
+            if cls._is_materialized_experiment_dir(cand):
+                return cand
+        return None
+
     def __init__(
         self,
-        experiment_dir: Path = EXPERIMENT_DIR,
+        experiment_dir: Optional[Path] = None,
         paper_dir: Path = PAPER_DIR,
     ) -> None:
-        self.experiment_dir = Path(experiment_dir)
+        resolved = Path(experiment_dir) if experiment_dir is not None else self.resolve_experiment_dir(ROOT)
+        self.experiment_dir = resolved if resolved is not None else (ROOT / EXPERIMENT_RELPATH)
         self.paper_dir = Path(paper_dir)
 
     @staticmethod
@@ -555,6 +583,23 @@ class JSCRevisionAuditor:
                 if raw_label in content:
                     report.errors.append(f"{fname}: raw internal LaTeX label {raw_label!r} exposed to reviewers")
 
+        # 5. Clean separation between fault-converters-code and fault-converters-data
+        for fname, content in (
+            ("main.tex", main_tex),
+            ("main_marked.tex", marked_tex),
+            ("response_to_reviewers.tex", resp_tex),
+            ("response_to_reviewers.md", resp_md),
+        ):
+            if "github.com/igmsalinas/fault_converters" in content:
+                report.errors.append(
+                    f"{fname}: legacy monorepo URL 'fault_converters' must be split into "
+                    "'fault-converters-code' and 'fault-converters-data'"
+                )
+            if "fault-converters-code" not in content:
+                report.errors.append(f"{fname}: missing reference to 'fault-converters-code'")
+            if "fault-converters-data" not in content:
+                report.errors.append(f"{fname}: missing reference to 'fault-converters-data'")
+
         return report
 
     def audit_manuscript(self, tex_filename: str = "main.tex") -> AuditReport:
@@ -677,14 +722,19 @@ class JSCRevisionAuditor:
         return report
 
 
+EXPERIMENT_DIR: Optional[Path] = JSCRevisionAuditor.resolve_experiment_dir(ROOT)
+
+
 def main() -> int:
     auditor = JSCRevisionAuditor()
-    report = auditor.audit_manuscript()
-    if report.passed:
-        print("JoS revision manuscript audit PASSED (0 errors).")
+    manuscript_report = auditor.audit_manuscript()
+    package_report = auditor.audit_revision_package()
+    all_errors = [*manuscript_report.errors, *package_report.errors]
+    if not all_errors:
+        print("JoS revision manuscript and package audit PASSED (0 errors).")
         return 0
-    print(f"JoS revision manuscript audit FAILED ({len(report.errors)} errors):")
-    for err in report.errors:
+    print(f"JoS revision audit FAILED ({len(all_errors)} errors):")
+    for err in all_errors:
         print(f"  - {err}")
     return 1
 
