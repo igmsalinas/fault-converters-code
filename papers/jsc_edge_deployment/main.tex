@@ -14,6 +14,7 @@
 \usepackage{booktabs}
 \usepackage{multirow}
 \usepackage{xcolor}
+\usepackage{placeins}
 \usepackage{hyperref}
 \usepackage{cite}
 
@@ -30,7 +31,8 @@
 \title{\textbf{Validated TensorRT Optimization of Self-Supervised Power-Converter Anomaly Detectors on Jetson Nano}}
 
 \author{
-    \textbf{Ignacio Martin-Salinas}, \textbf{Jose A. Belloch}, \textbf{Adri{\'a}n Amor-Mart{\'\i}n}, \textbf{Pablo Zumel}, \textbf{Cristina Fernandez} \\
+    \textbf{Ignacio Martin-Salinas}, \textbf{Jose A. Belloch}, \textbf{Adri{\'a}n Amor-Mart{\'\i}n}, \\
+    \textbf{Pablo Zumel}, \textbf{Cristina Fernandez} \\[4pt]
     \small Department of Electronic Technology, Universidad Carlos III de Madrid, 28911 Legan{\'e}s, Madrid, Spain
 }
 \date{}
@@ -39,7 +41,7 @@
 \maketitle
 
 \begin{abstract}
-Real-time condition monitoring of power electronic converters demands low-latency, energy-efficient inference at the sensor edge, a regime that mirrors heterogeneous supercomputing at the extreme edge where host accelerators share unified memory and thermal budgets. However, the computational cost and numerical stability of deep anomaly detectors are rarely evaluated on the resource-constrained embedded hardware deployed in physical plants. This paper presents a comprehensive systems-level optimization, cross-runtime benchmarking, and numerical fidelity evaluation of a self-supervised frequency-response anomaly detection pipeline on an NVIDIA Jetson Nano edge platform (Maxwell GPU, 128 CUDA cores, Quad-Core ARM Cortex-A57 CPU, 4~GB unified LPDDR4 memory, JetPack~4.6\,/\,TensorRT~8.2), an ultra-low-cost archetype for heterogeneous SoC performance methods. Under a strict batch-1 streaming protocol (15 warm-up iterations, 150 timed executions, monotonic host clock for CPU and CUDA events for GPU), we benchmark 60 attempted model--runtime--precision combinations (45 core FP32/FP16 configurations plus 15 INT8 configurations) spanning Keras, TensorFlow Lite, ONNX Runtime, and NVIDIA TensorRT across FP32, FP16, and INT8 precisions for five neural encoder architectures. To prevent aggressive quantization from distorting detector behavior, an anomaly-decision acceptance gate is enforced: paths exhibiting $>1\%$ decision discordance on the 1{,}268-sample held-out test set relative to the unquantized Keras FP32 baseline are marked as non-deployable. The core FP32/FP16 matrix yields 37 validated and 8 fidelity-rejected configurations; all 15 INT8 configurations are non-deployable (5 TensorRT engine-build failures and 10 CPU INT8 fidelity failures, see Sec.~\ref{sec:int8-exclusion}). No INT8 configuration is deployable on this target due to three compounding barriers: hardware absence of integer dot-product units in compute capability 5.3, TensorRT~8.2 ONNX parser rejection of per-channel QuantizeLinear/DequantizeLinear (QDQ) graphs, and CPU INT8 quantization noise that flips 49.8\%--54.6\% of threshold decisions. Among validated configurations, MLP in TensorFlow Lite FP32 attains the highest throughput and energy efficiency (0.168~ms latency, 710 sustained inferences/s, 6.33~mJ/inference). For recurrent architectures, TensorRT FP16 engine compilation resolves CPU execution bottlenecks with $43\times$ (GRU) and $52\times$ (LSTM) speedups while preserving fidelity, and serves as a performance-portability baseline for modern Ampere-class SoCs (Sec.~\ref{sec:discussion}).
+Real-time condition monitoring of power electronic converters demands low-latency, energy-efficient inference at the sensor edge, a regime that mirrors heterogeneous supercomputing at the extreme edge where host accelerators share unified memory and thermal budgets. However, the computational cost and numerical stability of deep anomaly detectors are rarely evaluated on the resource-constrained embedded hardware deployed in physical plants. This paper presents a comprehensive systems-level optimization, cross-runtime benchmarking, and numerical fidelity evaluation of a self-supervised frequency-response anomaly detection pipeline on an NVIDIA Jetson Nano edge platform (Maxwell GPU, 128 CUDA cores, Quad-Core ARM Cortex-A57 CPU, 4~GB unified LPDDR4 memory, JetPack~4.6\,/\,TensorRT~8.2), an ultra-low-cost archetype for heterogeneous SoC performance methods. Under a strict batch-1 streaming protocol (15 warm-up iterations, 150 timed executions reporting mean, standard deviation, and worst-case maximum latency; monotonic host clock for CPU and CUDA events for GPU), we benchmark 60 attempted model--runtime--precision combinations (45 core FP32/FP16 configurations plus 15 INT8 configurations) spanning Keras, TensorFlow Lite, ONNX Runtime, and NVIDIA TensorRT across FP32, FP16, and INT8 precisions for five neural encoder architectures trained in standard FP32 without Quantization-Aware Training (strictly Post-Training Quantization at deployment). To prevent aggressive quantization from distorting detector behavior, an anomaly-decision acceptance gate is enforced: paths exhibiting $>1\%$ decision discordance on the 1{,}268-sample held-out test set relative to the unquantized Keras FP32 baseline are marked as non-deployable. The core FP32/FP16 matrix yields 37 validated and 8 fidelity-rejected configurations (invariant across gate thresholds in $[0.71\%, 1.50\%)$); all 15 INT8 configurations are non-deployable (5 TensorRT engine-build failures and 10 CPU INT8 fidelity failures, see Sec.~\ref{sec:int8-exclusion}). Directional error analysis reveals that while 100\% of INT8 flips and 93.4\% of rejected FP32/FP16 flips are false alarms (healthy$\to$anomalous), recurrent conversion failures in LSTM also introduce missed-fault transitions (anomalous$\to$healthy), whereas no validated configuration increases missed faults. No INT8 configuration is deployable on this target due to three compounding barriers: hardware absence of integer dot-product units in compute capability 5.3, TensorRT~8.2 ONNX parser rejection of per-channel QuantizeLinear/DequantizeLinear (QDQ) graphs, and CPU INT8 quantization noise that flips 49.8\%--54.6\% of threshold decisions. Among validated configurations, MLP in TensorFlow Lite FP32 attains the highest throughput and energy efficiency ($0.168\pm0.010$~ms latency, $0.235$~ms max, 710 sustained inferences/s, 6.33~mJ/inference), while validated feedforward TFLite and TensorRT paths maintain worst-case end-to-end detector latencies strictly below 10~ms ($4.34$--$6.96$~ms). For recurrent architectures, TensorRT FP16 engine compilation resolves CPU execution bottlenecks with $43\times$ (GRU) and $52\times$ (LSTM) speedups while preserving fidelity, and serves as a performance-portability baseline for modern Ampere-class SoCs (Sec.~\ref{sec:discussion}).
 \end{abstract}
 
 \noindent\textbf{Keywords:} Edge Computing; TensorRT; Jetson Nano; Power Electronics; Anomaly Detection; Inference Validation; Embedded GPU; Post-Training Quantization
@@ -80,23 +82,70 @@ Data-driven condition monitoring for power converters increasingly targets embed
 \section{Workload Background: Anomaly Detection Pipeline}
 \label{sec:background}
 
-The workload evaluated in this benchmark is the self-supervised anomaly detection pipeline detailed in the companion study~\cite{mmas_anomaly_detection}. The input signature represents the small-signal duty-cycle-to-output-voltage frequency response $G_{vd}(s)$ of a synchronous buck converter plant, evaluated at $N_f = 101$ logarithmically spaced frequencies from $100\text{ Hz}$ to $50\text{ kHz}$. Magnitude and phase responses are converted to standardized real and imaginary channels, yielding an input tensor $\mathbf{X} \in \mathbb{R}^{101 \times 2}$.
+To make this benchmarking study self-contained independently of the companion methodological manuscript~\cite{mmas_anomaly_detection}, this section summarizes the physical converter plant, the definition of healthy and anomalous operating conditions, the five evaluated encoder architectures and their FP32 diagnostic baselines, and the exact anomaly scoring and threshold calibration protocol.
 
-The model consists of an encoder backbone $f_{\boldsymbol{\theta}}(\cdot)$ coupled with a multi-layer projection head $g_{\boldsymbol{\phi}}(\cdot)$ producing an $L_2$-normalized latent embedding $\mathbf{z} \in \mathbb{R}^{d_{\mathrm{proj}}}$. Five distinct encoder backbones are evaluated:
+\subsection{Converter Plant, Healthy Operating Envelope, and Dataset Partitions}
+\label{sec:healthy-def}
+The monitored plant is a synchronous buck converter operating in continuous conduction mode (CCM) at switching frequency $f_s = 100\text{ kHz}$, regulated at input voltage $V_{\mathrm{in}} = 50\text{ V}$ and output voltage $V_{\mathrm{out}} = 20\text{ V}$ (nominal duty cycle $D = 0.40$) under a fixed nominal load resistance $R_{\mathrm{out}} = 4\,\Omega$ held constant across this benchmark dataset. The six degradable circuit parameters and their nominal baseline values $\boldsymbol{\theta}^{(0)}$ are filter inductance $L = 0.2\text{ mH}$, output capacitance $C_{\mathrm{out}} = 100\,\mu\text{F}$, inductor winding resistance $R_{\mathrm{ESR},L} = 100\text{ m}\Omega$, capacitor equivalent series resistance $R_{\mathrm{ESR},C} = 20\text{ m}\Omega$, and primary/synchronous MOSFET on-state resistances $R_{\mathrm{ds},1} = R_{\mathrm{ds},2} = 10\text{ m}\Omega$, yielding a nominal undamped resonant frequency $f_0 = (2\pi\sqrt{LC_{\mathrm{out}}})^{-1} \approx 1.125\text{ kHz}$ situated centrally inside the evaluated sweep band.
+
+Component health is formalized via the non-dimensional parameter multiplier vector $\mathbf{m} = \boldsymbol{\theta} \oslash \boldsymbol{\theta}^{(0)}$ (where $\mathbf{m} = \mathbf{1}$ denotes the nominal design point):
+\begin{itemize}
+    \item \textbf{Healthy operating condition:} A converter instance is labeled \emph{healthy} if and only if \emph{all six} parameters simultaneously reside within their normal manufacturing-tolerance and thermal-drift bands: $C_{\mathrm{out}} \in [0.80, 1.20]$, $L \in [0.80, 1.20]$, $R_{\mathrm{ESR},C} \in [0.50, 2.00]$, $R_{\mathrm{ESR},L} \in [0.85, 1.40]$, and $R_{\mathrm{ds},1}, R_{\mathrm{ds},2} \in [1.00, 2.20]$ relative to nominal. Healthy states are drawn via Latin Hypercube Sampling (LHS) across this six-dimensional tolerance box.
+    \item \textbf{Anomalous degradation condition:} A converter instance is labeled \emph{anomalous} if at least one parameter enters its disjoint degradation band: $C_{\mathrm{out}} \in [0.30, 0.70]$, $L \in [0.40, 0.70]$, $R_{\mathrm{ESR},C} \in [3.00, 8.00]$, $R_{\mathrm{ESR},L} \in [2.00, 6.00]$, or $R_{\mathrm{ds},1}, R_{\mathrm{ds},2} \in [3.00, 15.00]$. Each anomalous state receives one guaranteed primary fault sampled via LHS plus independent secondary faults on remaining components with probability $p = 0.10$, while non-faulted components stay within their healthy bands. States falling in the transition gap between healthy and anomalous intervals are excluded.
+\end{itemize}
+
+PSIM circuit simulations deduplicated over $\boldsymbol{\theta}$ yield $4{,}723$ physically distinct states partitioned into disjoint parameter subsets: an exclusively healthy training set ($n = 2{,}419$), a healthy validation set ($n = 518$) for early stopping, a balanced \emph{fit-validation} set ($n = 1{,}036$, reusing the $518$ healthy validation states plus $518$ disjoint anomalous states) reserved strictly for hyperparameter, scorer, and threshold selection, and a held-out test set of $1{,}268$ states ($520$ healthy, $748$ anomalous) used exclusively for final evaluation and deployment fidelity gating. Each state is observed through its small-signal duty-cycle-to-output-voltage frequency response $G_{vd}(s)$ evaluated at $N_f = 101$ logarithmically spaced frequencies from $100\text{ Hz}$ to $50\text{ kHz}$. Magnitude and phase responses are transformed into Cartesian real and imaginary channels and standardized using healthy training-set statistics, producing the network input tensor $\mathbf{X} \in \mathbb{R}^{101 \times 2}$.
+
+\subsection{Self-Supervised Contrastive Autoencoder Architectures}
+\label{sec:arch-details}
+All five evaluated detectors follow the physics-informed CARLA self-supervised architecture~\cite{mmas_anomaly_detection,darban2025carla}. Each network couples an encoder backbone $f_{\boldsymbol{\theta}}(\cdot)$ producing a bottleneck vector $\mathbf{h} \in \mathbb{R}^{d_{\mathrm{lat}}}$ with two training heads: (i)~a mirrored reconstruction decoder $h_{\boldsymbol{\psi}}(\cdot)$ trained with mean-squared error ($\mathcal{L}_{\mathrm{recon}}$) to prevent representation collapse, and (ii)~a two-layer non-linear projection head $g_{\boldsymbol{\phi}}(\cdot)$ (\texttt{Dense(128)}--\texttt{BatchNorm}--\texttt{ReLU}--\texttt{Dense(}$d_{\mathrm{proj}}$\texttt{)}) producing $L_2$-normalized embeddings $\mathbf{z} = g_{\boldsymbol{\phi}}(\mathbf{h}) / \|g_{\boldsymbol{\phi}}(\mathbf{h})\|_2 \in \mathbb{R}^{d_{\mathrm{proj}}}$. During training on healthy states only, a directed two-logit InfoNCE contrastive loss separates lightly perturbed healthy views from analytic physics-informed hard negatives synthesized via the exact small-signal transfer ratio $\tilde{H}(j\omega)/H^{(0)}(j\omega)$, combined as $\mathcal{L} = w_r \mathcal{L}_{\mathrm{recon}} + w_c \mathcal{L}_{\mathrm{NCE}}$. At deployment time, the decoder is discarded and only the encoder--projection pipeline $g_{\boldsymbol{\phi}}(f_{\boldsymbol{\theta}}(\mathbf{X}))$ is exported and executed on the edge device.
+
+Each encoder family underwent a 50-trial hyperparameter search on the fit-validation split~\cite{mmas_anomaly_detection}, resulting in five distinct deployed backbones:
 \begin{enumerate}
-    \item \textbf{Conv1D-AE:} 1-D strided convolutional layers capturing local frequency correlations.
-    \item \textbf{GRU-AE:} Bidirectional Gated Recurrent Units with linear-before-reset semantics.
-    \item \textbf{LSTM-AE:} Bidirectional Long Short-Term Memory recurrent cells.
-    \item \textbf{MLP-AE:} Multi-Layer Perceptron dense feedforward baseline.
-    \item \textbf{Transformer-AE:} Multi-Head Self-Attention sequence architecture.
+    \item \textbf{Conv1D-AE:} Two strided 1-D convolutional blocks ($[64, 128]$ filters, kernel size 3, stride 2, \texttt{BatchNorm}, \texttt{ReLU}), flattened ($3{,}328$ features) and projected to $d_{\mathrm{lat}} = 64$, $d_{\mathrm{proj}} = 512$ ($313{,}856$ deployed parameters). Local receptive fields directly capture resonance-peak shifts and ESR-zero phase inflections across adjacent logarithmic frequency bins.
+    \item \textbf{MLP-AE:} Flattens the $101\times 2$ spectrum into a $202$-element vector processed by three dense blocks ($[256, 128, 64]$ units, each with \texttt{BatchNorm} and \texttt{ReLU}) to $d_{\mathrm{lat}} = 64$, $d_{\mathrm{proj}} = 512$ ($173{,}952$ deployed parameters). Because frequency coordinates are fixed across all sweeps, every input neuron maps to a deterministic frequency bin without sequential recurrence overhead.
+    \item \textbf{Transformer-AE:} Projects each frequency bin to width 64 with sinusoidal positional encoding, followed by two Multi-Head Self-Attention encoder blocks ($[64, 128]$ channels, 4 heads, $4\times$ ReLU feed-forward sublayers, \texttt{LayerNorm}), global average pooling, and projection to $d_{\mathrm{lat}} = 128$, $d_{\mathrm{proj}} = 128$ ($313{,}280$ deployed parameters, capturing global cross-band spectral couplings).
+    \item \textbf{LSTM-AE:} Three stacked unidirectional Long Short-Term Memory layers ($[256, 128, 64]$ hidden units) iterating across the $101$ frequency steps, with the final hidden state mapped to $d_{\mathrm{lat}} = 32$, $d_{\mathrm{proj}} = 512$ ($584{,}608$ deployed parameters).
+    \item \textbf{GRU-AE:} Two stacked unidirectional Gated Recurrent Unit layers ($[512, 256]$ hidden units, \texttt{reset\_after=True} linear-before-reset semantics) mapped to $d_{\mathrm{lat}} = 32$, $d_{\mathrm{proj}} = 256$ ($1{,}429{,}920$ deployed parameters).
 \end{enumerate}
 
-During inference, anomaly scoring is conducted non-parametrically using a $k$-nearest-neighbor ($k$-NN) distance metric:
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Summary of the five deployed encoder--projection architectures, fit-validation calibrated scorers and thresholds $\gamma$, and unquantized FP32 baseline diagnostic performance on the held-out test set ($n=1{,}268$: $520$ healthy, $748$ anomalous). Deployed parameter counts include encoder plus projection head (decoders are discarded after training).}
+\label{tab:architectures-summary}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l c r l r c c c c c c@{}}
+\toprule
+Model & Deployed Encoder Backbone & $d_{\mathrm{lat}} / d_{\mathrm{proj}}$ & Deployed & Calibrated Scorer & Threshold & Test & Test & Test & Test & Test & Test \\
+ & (+ 2-layer Proj.\ Head) & & Params & (Healthy Pct.) & $\gamma$ & Acc. & Prec. & Rec. & F1 & ROC-AUC & PR-AUC \\
+\midrule
+Conv1D-AE & 2$\times$ Conv1D ($[64, 128]$, $k{=}3$, $s{=}2$, BN) & 64 / 512 & 313{,}856 & Mahalanobis ($p_{98}$) & 15.649 & \textbf{0.8809} & \textbf{0.9807} & 0.8142 & \textbf{0.8897} & 0.9157 & \textbf{0.9570} \\
+MLP-AE & Flatten(202) + 3$\times$ Dense ($[256, 128, 64]$, BN) & 64 / 512 & \textbf{173{,}952} & Mahalanobis ($p_{95}$) & 15.371 & 0.8707 & 0.9591 & \textbf{0.8155} & 0.8815 & \textbf{0.9161} & 0.9563 \\
+Transformer-AE & Dense(64)+SinPE + 2$\times$ MHA ($[64, 128]$, 4h) & 128 / 128 & 313{,}280 & Mahalanobis ($p_{95}$) & 13.762 & 0.8707 & 0.9650 & 0.8102 & 0.8808 & 0.9100 & 0.9538 \\
+LSTM-AE & 3$\times$ stacked LSTM ($[256, 128, 64]$) & 32 / 512 & 584{,}608 & $k$-NN ($k{=}1$, $p_{95}$) & 0.115 & 0.8344 & 0.9483 & 0.7607 & 0.8442 & 0.8834 & 0.9385 \\
+GRU-AE & 2$\times$ stacked GRU ($[512, 256]$, \texttt{reset\_after}) & 32 / 256 & 1{,}429{,}920 & Mahalanobis ($p_{95}$) & 7.214 & 0.8139 & 0.9444 & 0.7273 & 0.8218 & 0.8678 & 0.9290 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Table~\ref{tab:architectures-summary} reports the deployed architectural footprint, calibrated scoring configuration, and unquantized FP32 test-set detection performance for all five models. Coordinate-aware feedforward and convolutional backbones clearly dominate diagnostic accuracy: Conv1D-AE achieves the highest test F1 ($0.8897$) and PR-AUC ($0.9570$), MLP-AE attains the highest ROC-AUC ($0.9161$) and recall ($0.8155$) with the smallest parameter count ($173{,}952$), and Transformer-AE matches MLP-AE closely (F1 $0.8808$). By contrast, recurrent architectures (LSTM-AE at F1 $0.8442$, GRU-AE at F1 $0.8218$) incur $1.9\times$--$8.2\times$ larger parameter footprints while losing diagnostic accuracy due to sequential information bottlenecking across the 101-point logarithmic frequency axis.
+
+\subsection{Anomaly Scoring and Decision Threshold Calibration}
+\label{sec:threshold-calib}
+During inference, each test input $\mathbf{x}$ is mapped to its $L_2$-normalized projection embedding $\mathbf{z}_x \in \mathbb{R}^{d_{\mathrm{proj}}}$ and scored against the fixed healthy training reference bank $\mathcal{B}_{\mathrm{train}} = \{\mathbf{z}_j\}_{j=1}^{2419}$. To accommodate differing latent geometries across architectures, four candidate distance scorers are evaluated during calibration: Euclidean $k$-nearest-neighbor ($k$-NN) distance with $k \in \{1, 3, 5, 10, 20, 50\}$, cosine distance, centroid Euclidean distance, and regularized Mahalanobis distance. The two scorers selected across the five models are:
 \begin{equation}
-s(\mathbf{x}) = \frac{1}{k} \sum_{j \in \mathrm{NN}_k(\mathbf{z}_x)} \|\mathbf{z}_x - \mathbf{z}_j\|_2\,,
+s_{\mathrm{Mah}}(\mathbf{x}) = \sqrt{(\mathbf{z}_x - \boldsymbol{\mu})^\top \boldsymbol{\Sigma}_{\mathrm{reg}}^{-1} (\mathbf{z}_x - \boldsymbol{\mu})}\,, \qquad
+s_{k\text{-NN}}(\mathbf{x}) = \frac{1}{k} \sum_{j \in \mathrm{NN}_k(\mathbf{z}_x)} \|\mathbf{z}_x - \mathbf{z}_j\|_2\,,
 \label{eq:knn-score}
 \end{equation}
-evaluated against a fixed reference bank $\mathcal{B}_{\mathrm{train}} = \{\mathbf{z}_j\}_{j=1}^{2419}$ containing all 2,419 healthy training embeddings. A test sample is flagged as anomalous if $s(\mathbf{x}) > \gamma$, where $\gamma$ is a decision threshold calibrated on healthy validation data. The benchmark uses the persisted 1,268-sample held-out test partition (520 healthy, 748 anomalous) to evaluate downstream classification fidelity.
+where $\boldsymbol{\mu}$ and $\boldsymbol{\Sigma}_{\mathrm{reg}} = \boldsymbol{\Sigma} + 10^{-6}\mathbf{I}$ are the sample mean and Tikhonov-regularized covariance fitted strictly on $\mathcal{B}_{\mathrm{train}}$, and $\mathrm{NN}_k(\mathbf{z}_x)$ denotes the $k$ closest healthy reference embeddings to $\mathbf{z}_x$.
+
+For each trained encoder, the scoring metric (and $k$ for $k$-NN) and the decision threshold $\gamma$ are calibrated \emph{jointly} via grid search on the balanced fit-validation partition ($518$ healthy and $518$ anomalous states). Specifically, for each candidate scorer, candidate thresholds are computed as empirical quantiles $\gamma_p = Q_p(s_{\mathrm{val,healthy}})$ of the $518$ healthy validation scores across the grid $p \in \{70, 80, 90, 95, 98, 99, 99.5, 99.9\}$. The pair $(\text{scorer}, p)$ maximizing the F1-score on the fit-validation set is frozen prior to touching the held-out test set; a test sample is flagged as anomalous whenever $s(\mathbf{x}) > \gamma$. As listed in Table~\ref{tab:architectures-summary}, joint calibration selected regularized Mahalanobis scoring for four architectures---Conv1D-AE at $p_{98}$ ($\gamma = 15.649$, fit-validation F1 $= 0.8624$), MLP-AE at $p_{95}$ ($\gamma = 15.371$, val F1 $= 0.8511$), Transformer-AE at $p_{95}$ ($\gamma = 13.762$, val F1 $= 0.8523$), and GRU-AE at $p_{95}$ ($\gamma = 7.214$, val F1 $= 0.7911$)---and Euclidean $1$-NN for LSTM-AE at $p_{95}$ ($\gamma = 0.115$, val F1 $= 0.8135$).
+
+This calibration structure directly governs numerical sensitivity during edge quantization: on the held-out test set, $2.1\%$--$3.7\%$ of all samples lie within $\pm 5\%$ of $\gamma$ ($3.6\%$--$8.2\%$ within $\pm 10\%$), peaking at $8.2\%$ for LSTM-AE's tight $1$-NN boundary ($\gamma = 0.115$). Furthermore, under regularized Mahalanobis scoring, small rounding perturbations orthogonal to the low-dimensional healthy manifold are amplified by $\boldsymbol{\Sigma}_{\mathrm{reg}}^{-1}$ (ridge floor $10^{-6}$), explaining why moderate tensor-level quantization errors produce large outward score shifts across $\gamma$.
 
 \section{Model Optimization Pipeline and Lowering Paths}
 \label{sec:pipeline}
@@ -123,7 +172,7 @@ NVIDIA TensorRT & Serialized Plan & FP32, FP16 Engine, QDQ Engine (INT8) & Nano 
 \end{table}
 
 \subsection{Model Conversion and Graph Lowering}
-Training is executed on a workstation NVIDIA RTX~4070 GPU. Following training, checkpoint weights, reference banks, and preprocessing scalers are transferred to the Jetson Nano. All framework-neutral ONNX serialization~\cite{bai2019onnx}, TFLite conversion, FP16 reduction, QDQ calibration, and TensorRT engine compilation~\cite{nvidia2020tensorrt} are performed natively within the JetPack 4.6 software stack~\cite{nvidiajetpackarchive} on the Jetson Nano.
+Training is executed in standard FP32 precision on a workstation NVIDIA RTX~4070 GPU \emph{without} Quantization-Aware Training (QAT); accordingly, every reduced-precision deployment pathway evaluated in this study (FP16 and INT8) applies strict Post-Training Quantization (PTQ) to the frozen FP32 checkpoints. Following training, checkpoint weights, reference banks, and preprocessing scalers are transferred to the Jetson Nano. All framework-neutral ONNX serialization~\cite{bai2019onnx}, TFLite conversion, FP16 reduction, QDQ calibration, and TensorRT engine compilation~\cite{nvidia2020tensorrt} are performed natively within the JetPack 4.6 software stack~\cite{nvidiajetpackarchive} on the Jetson Nano.
 
 Post-Training Quantization (PTQ)~\cite{tensorflowliteptq,onnxruntimequantization} utilizes a fixed calibration dataset of 100 representative samples drawn from the healthy training partition, with exact SHA-256 tensor verification. For TensorFlow Lite, full-integer PTQ applies representative dataset calibration to restrict internal kernel execution to 8-bit integers while preserving FP32 input/output bindings. ONNX INT8 quantization generates explicit QuantizeLinear/DequantizeLinear (QDQ) operator pairs with symmetric per-tensor activation scaling and symmetric per-channel weight scaling.
 
@@ -149,6 +198,7 @@ Calibrated INT8 execution was attempted for every architecture across all runtim
 \centering
 \caption{NVIDIA Jetson Nano edge benchmarking testbed specification.}
 \label{tab:hardware}
+\resizebox{\textwidth}{!}{%
 \begin{tabular}{@{}ll@{}}
 \toprule
 Subsystem & Configuration Specification \\
@@ -162,7 +212,8 @@ Toolchain Stack & JetPack 4.6.6~\cite{nvidiajetpackarchive}; CUDA 10.2; cuDNN 8.
 Power Mode & MAXN (10 W unconstrained power budget; CPU/GPU/EMC clocks fixed) \\
 Power Telemetry & Texas Instruments INA3221 3-channel power monitor sampled via PMLib~\cite{barrachina2013integrated} \\
 \bottomrule
-\end{tabular}
+\end{tabular}%
+}
 \end{table}
 
 All edge benchmarks are executed physically on the Jetson Nano testbed described in Table~\ref{tab:hardware}. Operating clocks are locked at maximum frequency using system clock locking utilities to eliminate dynamic voltage and frequency scaling (DVFS) variance. Workload power is measured directly from the physical INA3221 sensor rails.
@@ -170,14 +221,14 @@ All edge benchmarks are executed physically on the Jetson Nano testbed described
 \section{Benchmarking Methodology: Performance Methods}
 \label{sec:methodology}
 
-\textbf{Unified Timing and Latency Protocol.} Every runtime backend executes single-sample streaming inference ($n=1$) using 15 discarded warm-up iterations followed by 150 consecutive timed runs. Host CPU executions are timed using high-resolution monotonic host clock timers. GPU executions in TensorRT are timed via CUDA events recorded on the dedicated execution stream. For Keras GPU, device synchronization barriers bracket the forward model call to ensure asynchronous kernels complete within the measured interval.
+\textbf{Unified Timing and Latency Protocol.} Every runtime backend executes single-sample streaming inference ($n=1$) using 15 discarded warm-up iterations followed by 150 consecutive timed runs. Host CPU executions are timed using high-resolution monotonic host clock timers. GPU executions in TensorRT are timed via CUDA events recorded on the dedicated execution stream. For Keras GPU, device synchronization barriers bracket the forward model call to ensure asynchronous kernels complete within the measured interval. To capture real-time jitter and worst-case execution behavior without storing raw per-iteration timestamp arrays, the benchmark harness records exact summary statistics (\texttt{mean}, \texttt{std}, \texttt{min}, and \texttt{max}) over the 150 timed runs; the observed maximum (\texttt{max}) provides a strict upper bound on tail percentiles such as $p_{99}$ for $N=150$. In addition, each isolated resource-profiling repetition records end-to-end detector latency (neural forward pass plus host scoring) over 150 runs, yielding the worst-case observed detector latency across 450 timed runs ($3\times 150$).
 
 To decouple model execution from downstream scoring, we define the complete detector latency budget as:
 \begin{equation}
-t_{\mathrm{detector}} = t_{\mathrm{preprocess}} + t_{\mathrm{NN}} + t_{k\text{-NN}} + t_{\mathrm{threshold}}\,,
+t_{\mathrm{detector}} = t_{\mathrm{preprocess}} + t_{\mathrm{NN}} + t_{\mathrm{score}} + t_{\mathrm{threshold}}\,,
 \label{eq:latency-decomp}
 \end{equation}
-where $t_{\mathrm{NN}}$ is the neural backbone forward execution time reported in single-sample benchmarks and $t_{\mathrm{preprocess}}\approx0.25\text{--}0.35\,\text{ms}$ is the standardized Real/Imag preprocessing and host-to-device copy cost. The non-parametric $k$-NN distance search $t_{k\text{-NN}}$ evaluates the query embedding $\mathbf{z} \in \mathbb{R}^{128}$ against the healthy reference bank $\mathcal{B}_{\mathrm{train}} \in \mathbb{R}^{2419 \times 128}$ ($\approx 6.2 \times 10^5$ FLOPs). On the ARM Cortex-A57 CPU, vectorized BLAS matrix routines execute $t_{k\text{-NN}}$ in $\approx 1.20\text{ ms}$, while CUDA batch GEMM kernels execute in $<0.15\text{ ms}$ on the Maxwell GPU. Hence for the feedforward backbones $t_{\mathrm{detector}}\approx t_{\mathrm{NN}}(0.17\text{--}0.54\,\text{ms})+t_{k\text{-NN}}(1.20\,\text{ms})+t_{\mathrm{preprocess}}(0.30\,\text{ms})\approx1.67\text{--}2.05\,\text{ms}$ on CPU ($1.38\text{--}3.07\,\text{ms}$ when including worst-case $t_{k\text{-NN}}$ variance and GPU launch overhead), comfortably satisfying sub-10-ms real-time supervisory protection deadlines.
+where $t_{\mathrm{NN}}$ is the neural backbone forward execution time reported in single-sample benchmarks, $t_{\mathrm{preprocess}}\approx0.25\text{--}0.35\,\text{ms}$ is the standardized Real/Imag preprocessing and host-to-device copy cost, and $t_{\mathrm{score}}$ is the embedding-space anomaly scoring step (regularized Mahalanobis quadratic form in $\mathbb{R}^{d_{\mathrm{proj}}}$ for Conv1D, GRU, MLP, and Transformer with $d_{\mathrm{proj}} \in \{128, 256, 512\}$, or $1$-NN search against $\mathcal{B}_{\mathrm{train}} \in \mathbb{R}^{2419 \times 512}$ for LSTM). On the ARM Cortex-A57 CPU, vectorized BLAS routines execute $t_{\mathrm{score}}$ in $\approx 0.9\text{--}1.3\text{ ms}$ on average; full measured end-to-end detector distributions including worst-case tail latencies are reported in Section~\ref{sec:results-edge} (Table~\ref{tab:latency-variability}).
 
 \textbf{Unified Memory Characterization.} Because CPU and GPU share physical LPDDR4 memory, discrete VRAM is not physically meaningful. We record three non-additive memory metrics:
 \begin{enumerate}
@@ -186,7 +237,7 @@ where $t_{\mathrm{NN}}$ is the neural backbone forward execution time reported i
     \item \textbf{CUDA Memory Allocation Peak $\Delta$:} Device memory allocated by the active CUDA context, queried via CUDA runtime driver memory interfaces.
 \end{enumerate}
 
-\textbf{Numerical Acceptance and Fidelity Gate.} Every optimized format is evaluated across the complete 1,268 held-out test states. We compute: (1) projection embedding MSE relative to Keras FP32, (2) continuous anomaly score correlation, and (3) threshold decision discordance percentage. A model format is marked \textbf{fidelity-rejected} if its full-test decision discordance exceeds 1.0\%.
+\textbf{Numerical Acceptance and Fidelity Gate.} Every optimized format is evaluated across the complete 1,268 held-out test states. We compute: (1) projection embedding MSE relative to Keras FP32, (2) continuous anomaly score correlation, and (3) threshold decision discordance percentage (fraction of test states whose binary anomaly decision differs from the unquantized FP32 reference). A model format is marked \textbf{fidelity-rejected} if its full-test decision discordance exceeds 1.0\% ($\ge 13$ discordant states out of 1,268). This 1.0\% cutoff is chosen as an engineering safety convention anchored to the detector's calibrated false-alarm budget: because thresholds $\gamma$ correspond to the 95th--98th percentiles of healthy validation scores ($2\%$--$5\%$ nominal healthy false-positive rate), restricting conversion-induced decision flips to $\le 1.0\%$ ensures that numerical lowering error remains strictly subordinate to the baseline statistical operating error. To confirm that our conclusions do not hinge on this specific cutoff and to distinguish nuisance trips from missed faults, Section~\ref{sec:results-edge} reports both a gate-sensitivity analysis and an exact directional breakdown of \emph{healthy$\to$anomalous} versus \emph{anomalous$\to$healthy} decision flips.
 
 \textbf{Power and Energy Measurement Protocol.} Resource profiling runs in three independent fresh processes per configuration, separated by 5-s thermal cooldown intervals. In parallel with 100-ms system telemetry monitoring, the PMLib framework~\cite{barrachina2013integrated} samples the on-board INA3221 monitor at 10 Hz across a 5-s idle window ($P_{\mathrm{idle,IN}} \approx 2.43\text{ W} \pm 0.02\text{ W}$) and a 15-s sustained inference window ($P_{\mathrm{active,IN}}$). We monitor total module input power, GPU rail power, and CPU rail power. To isolate pure algorithmic power from carrier board quiescent draw, we compute both Total Module Energy and Dynamic Energy per inference:
 \begin{equation}
@@ -237,12 +288,43 @@ Fig.~\ref{fig:precision-matrix} illustrates the batch-1 execution latency across
 \subsection{Numerical Fidelity Analysis}
 Auditing weights, preprocessor parameters, and reference embeddings confirms byte-level equivalence between workstation and edge environments. Observed decision discordances arise entirely from operator conversion and low-precision rounding effects:
 \begin{itemize}
-    \item \textbf{LSTM Conversion Fragility:} LSTM is the most fragile architecture under standard CPU conversions. TFLite FP32 and FP16 discard 2.3\% and 9.5\% of decisions, ONNX FP16 discords on 2.7\%, and native Keras GPU mixed FP16 discords on 13.0\%. Only ONNX FP32 and TensorRT engines preserve decision fidelity.
-    \item \textbf{Transformer Precision Sensitivity:} Transformer-AE fails reduced-precision validation across all backends: TFLite FP16 discords on 3.4\%, ONNX FP16 on 1.5\%, native GPU mixed FP16 on 3.1\%, and TensorRT FP16 alters 26.2\% of decisions. Only its FP32 paths achieve full validation ($\le 0.0\%$ discordance).
-    \item \textbf{Validated Baselines:} Conv1D, GRU, and MLP validate successfully across all FP32 and FP16 runtimes, maintaining decision discordances below 0.71\%.
+    \item \textbf{LSTM Conversion Fragility:} LSTM is the most fragile architecture under standard CPU conversions. TFLite FP32 and FP16 discard 2.29\% and 9.54\% of decisions, ONNX FP16 discords on 2.68\%, and native Keras GPU mixed FP16 discords on 13.01\%. Only ONNX FP32 and TensorRT engines preserve decision fidelity.
+    \item \textbf{Transformer Precision Sensitivity:} Transformer-AE fails reduced-precision validation across all backends: TFLite FP16 discords on 3.39\%, ONNX FP16 on 1.50\%, native GPU mixed FP16 on 3.08\%, and TensorRT FP16 alters 26.18\% of decisions. Only its FP32 paths achieve full validation ($0.00\%$ discordance).
+    \item \textbf{Validated Baselines:} Conv1D, GRU, and MLP validate successfully across all FP32 and FP16 runtimes, maintaining decision discordances at or below 0.71\%.
+    \item \textbf{Sensitivity to the 1.0\% Acceptance Gate:} Across the 45 core FP32/FP16 configurations, measured discordances exhibit a clean $2.1\times$ separation gap between the highest validated path (Conv1D TensorRT FP16 at $0.71\%$, $9/1{,}268$ samples; the next highest is GRU ONNX/Keras GPU FP16 at $0.24\%$, $3/1{,}268$) and the lowest rejected path (Transformer ONNX FP16 at $1.50\%$, $19/1{,}268$). Consequently, the 37/8 validated/rejected split is \textbf{completely invariant for any gate threshold in $[0.71\%, 1.50\%)$}. Tightening the gate to $0.5\%$ rejects only one additional configuration (36/9: Conv1D TensorRT FP16), while relaxing it to $2.0\%$ admits only one additional configuration (38/7: Transformer ONNX FP16) before encountering LSTM TFLite FP32 at $2.29\%$.
 \end{itemize}
 
-\begin{table*}[t]
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Directional breakdown of decision discordance across all 8 fidelity-rejected FP32/FP16 paths, the 9 non-zero validated paths, and the 10 CPU INT8 paths on the 1{,}268-sample test set (relative to FP32 reference). $0{\to}1$: reference healthy flipped to anomalous (false-alarm direction); $1{\to}0$: reference anomalous flipped to healthy (missed-fault direction); $\Delta\mathrm{FP}$ and $\Delta\mathrm{FN}$ denote net changes in false alarms and missed faults against ground-truth labels.}
+\label{tab:discordance-direction}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r r r r r@{}}
+\toprule
+Model & Runtime Backend & Discordance ($D$) & $0{\to}1$ (Alarm) & $1{\to}0$ (Healthy) & $\Delta\mathrm{FP}$ & $\Delta\mathrm{FN}$ \\
+\midrule
+Transformer & ONNX FP16 & 1.50\% (19) & 16 (84.2\%) & 3 (15.8\%) & $+3$ & $-10$ \\
+LSTM & TFLite FP32 & 2.29\% (29) & 16 (55.2\%) & 13 (44.8\%) & $0$ & $-3$ \\
+LSTM & ONNX FP16 & 2.68\% (34) & 11 (32.4\%) & 23 (67.6\%) & $-10$ & $+2$ \\
+Transformer & Keras GPU FP16 & 3.08\% (39) & 38 (97.4\%) & 1 (2.6\%) & $+20$ & $-17$ \\
+Transformer & TFLite FP16 & 3.39\% (43) & 43 (100.0\%) & 0 (0.0\%) & $+26$ & $-17$ \\
+LSTM & TFLite FP16 & 9.54\% (121) & 115 (95.0\%) & 6 (5.0\%) & $+68$ & $-41$ \\
+LSTM & Keras GPU FP16 & 13.01\% (165) & 159 (96.4\%) & 6 (3.6\%) & $+117$ & $-36$ \\
+Transformer & TensorRT FP16 & 26.18\% (332) & 332 (100.0\%) & 0 (0.0\%) & $+248$ & $-84$ \\
+\midrule
+\multicolumn{2}{@{}l}{\textbf{Aggregate: 8 rejected FP32/FP16 paths}} & \textbf{782 flips} & \textbf{730 (93.4\%)} & \textbf{52 (6.6\%)} & --- & --- \\
+\multicolumn{2}{@{}l}{Aggregate: 9 non-zero validated paths ($\le 0.71\%$)} & 22 flips & 19 (86.4\%) & 3 (13.6\%) & $0$ to $+6$ & $-1$ to $0$ \\
+\multicolumn{2}{@{}l}{Aggregate: 10 CPU INT8 paths (49.8\%--54.6\%)} & 6{,}558 flips & 6{,}558 (100.0\%) & 0 (0.0\%) & $+488$ to $+508$ & $-138$ to $-204$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\textbf{Directional Error Asymmetry (False Alarms vs.\ Missed Faults).} In converter protection, false alarms ($0{\to}1$, nuisance shutdowns reducing plant availability) and missed faults ($1{\to}0$, unmitigated component degradation risking hardware failure) carry fundamentally different operational penalties. Table~\ref{tab:discordance-direction} decomposes every discordant decision by flip direction. Because quantization noise perturbs normalized embeddings predominantly outward from the compact healthy manifold $\mathcal{B}_{\mathrm{train}}$ (an effect strongly amplified by $\boldsymbol{\Sigma}_{\mathrm{reg}}^{-1}$ under Mahalanobis scoring), \textbf{100.0\% of all CPU INT8 flips} ($6{,}558/6{,}558$) and \textbf{93.4\% of rejected FP32/FP16 flips} ($730/782$) shift decisions in the \emph{healthy$\to$anomalous} direction. All 10 CPU INT8 paths collapse into a degenerate all-alarm state (100\% recall, 100\% false-positive rate, precision $748/1{,}268 = 58.99\%$), while Transformer TensorRT FP16 produces 332/332 purely outward flips ($+248$ false positives). Crucially, however, recurrent conversion failures are \emph{not} universally conservative: LSTM TFLite FP32 exhibits nearly symmetric bidirectional flips ($16$ vs.\ $13$), and LSTM ONNX FP16 flips predominantly \emph{anomalous$\to$healthy} ($23/34 = 67.6\%$), producing a net increase in missed faults ($\Delta\mathrm{FN} = +2$). Conversely, across all 37 validated configurations, discrepancies are tightly bounded ($\le 9$ states) and \textbf{zero validated configurations increase net missed faults} ($\Delta\mathrm{FN} \le 0$ for all 37 paths).
+
+\begin{table}[p]
 \centering
 \scriptsize
 \setlength{\tabcolsep}{2.5pt}
@@ -306,16 +388,81 @@ Model & Runtime Backend & Latency & Throughput & Sys.\ RAM $\Delta$ & RSS $\Delt
 \bottomrule
 \end{tabular}%
 }
-\end{table*}
+\end{table}
 
 \subsection{Latency, Throughput, and Energy Trade-Offs}
-Table~\ref{tab:selected-results} summarizes the performance metrics across representative validated and rejected configurations.
+Table~\ref{tab:selected-results} summarizes the mean performance, memory, and energy metrics across all 45 core FP32/FP16 configurations, while Table~\ref{tab:latency-variability} reports the complete single-sample latency variability (standard deviation, coefficient of variation, minimum, and worst-case maximum over the 150 timed runs) alongside end-to-end detector tail latency for all 37 validated configurations.
 \begin{itemize}
-    \item \textbf{Optimal Operating Point:} MLP in TensorFlow Lite FP32 achieves the highest overall efficiency, delivering a batch-1 latency of 0.168 ms, sustained throughput of 710.15 inferences/s, total energy of 6.33 mJ/inference, and dynamic energy of 2.91 mJ/inference.
-    \item \textbf{Throughput Variance in CPU Runtimes (TFLite vs. ONNX Runtime):} While MLP in TFLite FP32 and ONNX FP32 exhibit virtually identical single-sample kernel latencies ($0.168\text{ ms}$ vs. $0.174\text{ ms}$), TFLite sustains a $3.9\times$ higher throughput ($710.15\text{ inf./s}$ vs. $180.99\text{ inf./s}$) and a $3.6\times$ lower dynamic energy ($2.91\text{ mJ}$ vs. $10.50\text{ mJ}$). This discrepancy stems from memory management architectures: TFLite operates on a pre-allocated static execution arena (`TfLiteTensor` buffers) with zero dynamic allocation overhead per invoke, whereas ONNX Runtime incurs Python C-API wrapper marshalling and per-inference output tensor wrapping during continuous streaming loops.
-    \item \textbf{Recurrent Acceleration via TensorRT:} On CPU runtimes, GRU and LSTM incur massive latencies due to sequential loop unrolling ($1{,}254.75\text{ ms}$ for GRU in Keras CPU, 226.89 ms in TFLite). TensorRT FP16 compilation fuses recurrent kernels, slashing latency to 29.20 ms for GRU ($43\times$ speedup) and 19.81 ms for LSTM ($52\times$ speedup), cutting total energy from 3.90 J to 239.82 mJ and dynamic energy to 164.64 mJ and 93.29 mJ per inference.
-    \item \textbf{Transformer Deployability:} Transformer TensorRT FP32 attains 2.99 ms latency, 199.49 inferences/s, and 15.78 mJ dynamic energy per inference. While TensorRT FP16 achieves comparable latency (2.987 ms), its 26.2\% decision discordance renders it completely unusable in production.
+    \item \textbf{Optimal Operating Point:} MLP in TensorFlow Lite FP32 achieves the highest overall efficiency, delivering a batch-1 neural latency of $0.168\pm0.010\text{ ms}$ ($0.235\text{ ms}$ max), sustained throughput of 710.15 inferences/s, total energy of 6.33 mJ/inference, and dynamic energy of 2.91 mJ/inference. Conv1D in TensorFlow Lite FP16 achieves the best diagnostic F1 ($0.8905$) at $0.492\pm0.045\text{ ms}$ ($0.710\text{ ms}$ max) and $3.93\text{ mJ}$ dynamic energy.
+    \item \textbf{Worst-Case Latency and Real-Time Deadline Guarantees:} For protection systems, worst-case execution time matters as much as the mean. As Table~\ref{tab:latency-variability} shows, validated feedforward paths in TFLite (MLP and Conv1D FP32/FP16) and TensorRT (MLP FP32/FP16, Conv1D FP32/FP16, and Transformer FP32) maintain tight neural jitter ($\mathrm{CV} = 1.6\%$--$9.7\%$, neural max $0.226$--$3.192\text{ ms}$) and \textbf{strictly sub-10-ms worst-case end-to-end detector latencies} ($4.342$--$6.956\text{ ms}$ maximum across all 450 timed runs in three independent processes), confirming hard real-time viability for $100\text{ Hz}$ supervisory protection loops.
+    \item \textbf{Tail-Latency Pitfall in ONNX Runtime CPU:} Profiling latency spread exposes a critical real-time bottleneck hidden by mean kernel times. Although MLP ONNX FP32 and Conv1D ONNX FP32 match TFLite in mean neural latency ($0.174\pm0.013\text{ ms}$ and $0.544\pm0.033\text{ ms}$, with tight neural maxima of $0.254\text{ ms}$ and $0.694\text{ ms}$), TFLite sustains $3.9\times$ higher throughput ($710.15$ vs.\ $180.99\text{ inf./s}$ for MLP) and $3.6\times$ lower dynamic energy ($2.91$ vs.\ $10.50\text{ mJ}$). Moreover, when combined with host-side scoring in the end-to-end detector loop, ONNX CPU suffers severe tail jitter ($3.820\pm4.797\text{ ms}$ with $34.268\text{ ms}$ 3-rep max for MLP; $8.114\pm5.562\text{ ms}$ with $32.037\text{ ms}$ max for Conv1D; $60.197\text{ ms}$ max for Transformer) caused by Python C-API tensor marshalling and intra-op thread-pool/BLAS contention with the host scorer. By contrast, TFLite executes inside a static pre-allocated arena (\texttt{TfLiteTensor} buffers) with zero per-invoke allocation overhead, eliminating these tail spikes.
+    \item \textbf{Recurrent Acceleration via TensorRT:} On CPU runtimes, GRU and LSTM incur prohibitive latencies due to sequential loop unrolling ($1{,}254.75\pm5.41\text{ ms}$, max $1{,}300.0\text{ ms}$ for GRU in Keras CPU; $226.89\pm0.21\text{ ms}$ in TFLite). TensorRT FP16 compilation fuses recurrent kernels, slashing latency to $29.196\pm0.134\text{ ms}$ ($29.952\text{ ms}$ max) for GRU ($43\times$ speedup) and $19.814\pm0.601\text{ ms}$ ($23.109\text{ ms}$ max) for LSTM ($52\times$ speedup), cutting total energy from 3.90 J to 239.82 mJ and dynamic energy to 164.64 mJ and 93.29 mJ per inference. Even after GPU acceleration, worst-case detector latencies ($26.94$--$56.12\text{ ms}$ for TensorRT, and $23.51\text{ ms}$ for LSTM ONNX FP32) place validated recurrent models in slower $15$--$40\text{ Hz}$ monitoring loops rather than sub-10-ms protection.
+    \item \textbf{Transformer Deployability:} Transformer TensorRT FP32 attains $2.993\pm0.049\text{ ms}$ neural latency ($3.192\text{ ms}$ max), $4.361\pm0.129\text{ ms}$ detector latency ($5.396\text{ ms}$ 3-rep max---the tightest GPU end-to-end tail observed), 199.49 inferences/s, and 15.78 mJ dynamic energy per inference. While TensorRT FP16 achieves comparable latency ($2.987\text{ ms}$), its 26.18\% decision discordance ($332$ false-alarm flips) renders it completely unusable in production.
 \end{itemize}
+
+\begin{table}[p]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\caption{Single-sample ($n=1$) latency variability and worst-case tail bounds for all 37 fidelity-validated configurations on NVIDIA Jetson Nano. Neural backbone metrics ($t_{\mathrm{NN}}$) summarize 150 timed executions (monotonic clock for CPU, CUDA events for GPU), where Max is the strict upper bound on $p_{99}$ for $N=150$. End-to-end detector metrics ($t_{\mathrm{detector}}$) include host-side embedding scoring (eval run: 150 timed runs; 3-Rep Max: worst observed across three isolated 150-run profiling repetitions, 450 runs total). Boldface highlights validated configurations maintaining worst-case end-to-end detector latency $<10\text{ ms}$.}
+\label{tab:latency-variability}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}l l r r r r r r r@{}}
+\toprule
+ & & \multicolumn{5}{c}{Neural Backbone $t_{\mathrm{NN}}$ (150 timed runs)} & \multicolumn{2}{c}{End-to-End Detector $t_{\mathrm{detector}}$} \\
+\cmidrule(lr){3-7} \cmidrule(lr){8-9}
+Model & Runtime Backend & Mean (ms) & Std (ms) & CV (\%) & Min (ms) & Max (ms) & Eval Mean $\pm$ Std (ms) & 3-Rep Max (ms) \\
+\midrule
+\multirow{9}{*}{Conv1D}
+ & Keras CPU & 23.308 & 0.430 & 1.8 & 22.703 & 25.479 & $25.153 \pm 0.494$ & 36.734 \\
+ & \textbf{TFLite FP32} & \textbf{0.513} & \textbf{0.019} & \textbf{3.8} & \textbf{0.490} & \textbf{0.583} & $\mathbf{1.810 \pm 0.352}$ & \textbf{5.698} \\
+ & \textbf{TFLite FP16} & \textbf{0.492} & \textbf{0.045} & \textbf{9.1} & \textbf{0.452} & \textbf{0.710} & $\mathbf{1.796 \pm 0.273}$ & \textbf{4.342} \\
+ & ONNX FP32 & 0.544 & 0.033 & 6.1 & 0.507 & 0.694 & $8.114 \pm 5.562$ & 32.037 \\
+ & ONNX FP16 & 2.289 & 0.030 & 1.3 & 2.237 & 2.388 & $7.114 \pm 5.435$ & 27.982 \\
+ & \textbf{TensorRT FP32} & \textbf{0.634} & \textbf{0.017} & \textbf{2.6} & \textbf{0.613} & \textbf{0.698} & $\mathbf{3.078 \pm 0.398}$ & \textbf{5.410} \\
+ & \textbf{TensorRT FP16} & \textbf{0.658} & \textbf{0.064} & \textbf{9.7} & \textbf{0.605} & \textbf{0.909} & $\mathbf{3.073 \pm 0.425}$ & \textbf{5.257} \\
+ & Keras GPU FP32 & 26.173 & 0.466 & 1.8 & 25.577 & 29.689 & $28.906 \pm 0.899$ & 39.623 \\
+ & Keras GPU FP16 & 38.804 & 1.353 & 3.5 & 36.002 & 43.852 & $39.820 \pm 1.372$ & 53.712 \\
+\midrule
+\multirow{9}{*}{GRU}
+ & Keras CPU & 1254.8 & 5.411 & 0.4 & 1243.0 & 1300.0 & $1213.4 \pm 32.18$ & 1324.0 \\
+ & TFLite FP32 & 226.886 & 0.209 & 0.1 & 226.533 & 228.156 & $224.830 \pm 0.271$ & 253.038 \\
+ & TFLite FP16 & 222.879 & 0.331 & 0.1 & 222.417 & 224.424 & $217.309 \pm 0.882$ & 256.072 \\
+ & ONNX FP32 & 161.275 & 3.290 & 2.0 & 159.549 & 193.502 & $171.993 \pm 5.073$ & 246.530 \\
+ & ONNX FP16 & 168.403 & 0.908 & 0.5 & 167.439 & 173.128 & $185.768 \pm 6.370$ & 243.994 \\
+ & TensorRT FP32 & 29.310 & 0.116 & 0.4 & 29.046 & 29.663 & $31.245 \pm 1.283$ & 46.178 \\
+ & TensorRT FP16 & 29.196 & 0.134 & 0.5 & 28.869 & 29.952 & $30.731 \pm 1.017$ & 56.116 \\
+ & Keras GPU FP32 & 54.278 & 3.606 & 6.6 & 51.229 & 61.070 & $66.223 \pm 2.101$ & 93.223 \\
+ & Keras GPU FP16 & 60.191 & 4.019 & 6.7 & 57.238 & 68.017 & $63.190 \pm 4.894$ & 124.627 \\
+\midrule
+\multirow{5}{*}{LSTM}
+ & Keras CPU & 1033.7 & 7.766 & 0.8 & 1027.3 & 1113.7 & $1009.5 \pm 26.91$ & 1141.6 \\
+ & ONNX FP32 & 14.772 & 0.550 & 3.7 & 14.449 & 20.271 & $16.961 \pm 0.212$ & 23.507 \\
+ & TensorRT FP32 & 19.904 & 0.815 & 4.1 & 19.413 & 23.276 & $22.925 \pm 0.806$ & 26.938 \\
+ & TensorRT FP16 & 19.814 & 0.601 & 3.0 & 19.509 & 23.109 & $22.777 \pm 0.077$ & 27.479 \\
+ & Keras GPU FP32 & 77.019 & 2.395 & 3.1 & 74.629 & 82.316 & $79.822 \pm 2.797$ & 119.975 \\
+\midrule
+\multirow{9}{*}{MLP}
+ & Keras CPU & 26.206 & 0.337 & 1.3 & 25.654 & 27.383 & $27.967 \pm 0.557$ & 43.644 \\
+ & \textbf{TFLite FP32} & \textbf{0.168} & \textbf{0.010} & \textbf{5.8} & \textbf{0.162} & \textbf{0.235} & $\mathbf{1.393 \pm 0.271}$ & \textbf{5.554} \\
+ & \textbf{TFLite FP16} & \textbf{0.172} & \textbf{0.012} & \textbf{7.1} & \textbf{0.163} & \textbf{0.226} & $\mathbf{1.417 \pm 0.250}$ & \textbf{5.430} \\
+ & ONNX FP32 & 0.174 & 0.013 & 7.6 & 0.165 & 0.254 & $3.820 \pm 4.797$ & 34.268 \\
+ & ONNX FP16 & 1.084 & 0.041 & 3.8 & 1.045 & 1.285 & $8.570 \pm 5.939$ & 31.976 \\
+ & \textbf{TensorRT FP32} & \textbf{0.453} & \textbf{0.011} & \textbf{2.3} & \textbf{0.433} & \textbf{0.484} & $\mathbf{2.718 \pm 0.395}$ & \textbf{6.956} \\
+ & \textbf{TensorRT FP16} & \textbf{0.370} & \textbf{0.009} & \textbf{2.5} & \textbf{0.359} & \textbf{0.412} & $\mathbf{2.687 \pm 0.447}$ & \textbf{6.463} \\
+ & Keras GPU FP32 & 32.064 & 1.439 & 4.5 & 29.868 & 39.378 & $34.193 \pm 0.563$ & 65.549 \\
+ & Keras GPU FP16 & 42.750 & 1.688 & 3.9 & 40.172 & 46.129 & $44.183 \pm 1.137$ & 64.785 \\
+\midrule
+\multirow{5}{*}{Transformer}
+ & Keras CPU & 92.935 & 1.112 & 1.2 & 91.828 & 100.502 & $109.685 \pm 2.847$ & 161.003 \\
+ & TFLite FP32 & 15.271 & 0.088 & 0.6 & 15.141 & 15.531 & $15.827 \pm 0.433$ & 20.387 \\
+ & ONNX FP32 & 7.222 & 0.061 & 0.8 & 7.140 & 7.654 & $15.194 \pm 6.771$ & 60.197 \\
+ & \textbf{TensorRT FP32} & \textbf{2.993} & \textbf{0.049} & \textbf{1.6} & \textbf{2.907} & \textbf{3.192} & $\mathbf{4.361 \pm 0.129}$ & \textbf{5.396} \\
+ & Keras GPU FP32 & 90.239 & 1.324 & 1.5 & 88.705 & 96.593 & $92.151 \pm 1.864$ & 102.635 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
 
 \begin{figure}[t]
 \centering
@@ -363,33 +510,34 @@ Table~\ref{tab:selected-results} summarizes the performance metrics across repre
 Figs.~\ref{fig:jetson-latency}--\ref{fig:native-gpu-precision} present the comprehensive hardware profiling results:
 \begin{itemize}
     \item \textbf{Memory Footprint:} CPU runtimes (TFLite, ONNX) maintain small system RAM footprints ($\approx 185$--$212\text{ MB}$ delta). GPU execution in TensorRT instantiates an internal CUDA driver runtime context, requiring 845--1,098 MB of system memory (Fig.~\ref{fig:jetson-memory-footprint}).
-    \item \textbf{Native GPU Mixed Precision Inefficiency:} As shown in Fig.~\ref{fig:native-gpu-precision}, native Keras GPU mixed FP16~\cite{micikevicius2018mixed} is consistently slower than native FP32 across all architectures (e.g., 38.80 ms vs 26.17 ms for Conv1D, 116.86 ms vs 90.24 ms for Transformer). Because standard deep learning frameworks implement mixed precision via dynamic software cast operations (`tf.cast`) between FP32 master weights and FP16 kernel operands, and because the Maxwell GPU (CC 5.3) lacks specialized Tensor Cores to accelerate half-precision matrix math, the software casting overhead exceeds execution savings, making native mixed-FP16 $8.4\%$--$48.3\%$ slower than baseline FP32.
+    \item \textbf{Native GPU Mixed Precision Inefficiency:} As shown in Fig.~\ref{fig:native-gpu-precision}, native Keras GPU mixed FP16~\cite{micikevicius2018mixed} is consistently slower than native FP32 across all architectures (e.g., 38.80 ms vs 26.17 ms for Conv1D, 116.86 ms vs 90.24 ms for Transformer). Because standard deep learning frameworks implement mixed precision via dynamic software cast operations (\texttt{tf.cast}) between FP32 master weights and FP16 kernel operands, and because the Maxwell GPU (CC 5.3) lacks specialized Tensor Cores to accelerate half-precision matrix math, the software casting overhead exceeds execution savings, making native mixed-FP16 $8.4\%$--$48.3\%$ slower than baseline FP32.
     \item \textbf{Thermal and Utilization Characteristics:} Sustained TensorRT inference for GRU drives GPU utilization to 89.1\% and power to 7.88 W, increasing GPU core temperature to $51.5^\circ\text{C}$ (Fig.~\ref{fig:jetson-utilization-thermal}), remaining safely below thermal throttling thresholds.
 \end{itemize}
 
+\FloatBarrier
 \section{Discussion}
 \label{sec:discussion}
 
 The experimental findings challenge common preconceptions regarding edge model optimization, with implications for heterogeneous supercomputing at the edge:
 \begin{enumerate}
     \item \textbf{The Myth of Universal Quantization Speedup:} Lower precision is not universally beneficial on embedded SoCs. On the Maxwell GPU, TensorRT FP16 matches rather than exceeds FP32 latency (GRU: 29.20~ms vs 29.31~ms) due to the absence of Tensor Core matrix acceleration, serving primarily to reduce serialized engine memory footprint (e.g., Transformer 1402~MB$\to$841~MB CUDA). On CPU, ONNX FP16 is slower than ONNX FP32 due to software half-precision emulation overhead.
-    \item \textbf{Architecture-Specific Operator Wins:} Model architecture dominates execution latency more than bit precision. TensorRT delivers extraordinary gains for recurrent models ($43\times$--$52\times$), transforming unusable CPU models into deployable edge detectors. For feedforward models (MLP, Conv1D), lightweight CPU runtimes (TFLite) outpace TensorRT by avoiding CUDA launch overhead — a classic host-accelerator dispatch trade-off relevant to supercomputing task mapping.
-    \item \textbf{Fidelity Validation is Essential:} Had this benchmark evaluated models solely by execution latency or tensor MSE, Transformer TensorRT FP16 and LSTM TFLite FP32 would appear optimal. Downstream decision validation exposes that both configurations corrupt classification boundaries, analogous to silent data corruption in HPC — a hardware-reliability concern.
-    \item \textbf{Architectural Generalization to Modern Edge SoCs:} While the Maxwell Tegra X1 (Compute Capability 5.3) represents an ultra-low-cost, resource-constrained heterogeneous archetype, modern edge processors—such as NVIDIA Jetson Orin Nano (Ampere architecture, Compute Capability 8.7) with dedicated DP4A integer units, 3rd-generation Tensor Cores, and Deep Learning Accelerators (DLA)—fundamentally alter this landscape. On Ampere hardware, hardware INT8 matrix multiplication achieves native $2\times$--$4\times$ compute throughput gains. Furthermore, while uniform Post-Training Quantization (PTQ) causes high decision discordance ($49.8\%$--$54.6\%$) on tight one-class anomaly margins, Quantization-Aware Training (QAT) with Learnable Step Size Quantization (LSQ) could adaptively preserve the narrow metric separation around the decision threshold $\gamma$, bridging low-precision integer execution with rigorous downstream classification fidelity. This motivates cross-generational performance-portability studies as future supercomputing edge research.
+    \item \textbf{Architecture-Specific Operator Wins:} Model architecture dominates execution latency more than bit precision. TensorRT delivers extraordinary gains for recurrent models ($43\times$--$52\times$), transforming unusable CPU models into deployable edge detectors. For feedforward models (MLP, Conv1D), lightweight CPU runtimes (TFLite) outpace TensorRT by avoiding CUDA launch overhead---a classic host-accelerator dispatch trade-off relevant to supercomputing task mapping.
+    \item \textbf{Fidelity Validation is Essential:} Had this benchmark evaluated models solely by execution latency or tensor MSE, Transformer TensorRT FP16 and LSTM TFLite FP32 would appear optimal. Downstream decision validation exposes that both configurations corrupt classification boundaries, analogous to silent data corruption in HPC---a hardware-reliability concern.
+    \item \textbf{Architectural Generalization to Modern Edge SoCs:} While the Maxwell Tegra X1 (Compute Capability 5.3) represents an ultra-low-cost, resource-constrained heterogeneous archetype, modern edge processors---such as NVIDIA Jetson Orin Nano (Ampere architecture, Compute Capability 8.7) with dedicated DP4A integer units, 3rd-generation Tensor Cores, and Deep Learning Accelerators (DLA)---fundamentally alter this landscape. On Ampere hardware, hardware INT8 matrix multiplication achieves native $2\times$--$4\times$ compute throughput gains. Furthermore, while all models in this study were trained in FP32 and evaluated strictly under Post-Training Quantization (PTQ)---where uniform INT8 quantization causes severe decision discordance ($49.8\%$--$54.6\%$) on tight one-class anomaly margins---Quantization-Aware Training (QAT)~\cite{jacob2018quantization,nagel2021whitepaper}, and in particular Learned Step Size Quantization (LSQ)~\cite{esser2020learned}, has proven effective for preserving low-bit accuracy in supervised classification benchmarks. Whether QAT with LSQ can similarly preserve narrow metric separation around the calibrated decision threshold $\gamma$ in one-class anomaly detectors without compromising healthy-manifold compactness remains an open hypothesis; empirically validating this hypothesis on Ampere-class edge SoCs is left as dedicated future work in cross-generational edge supercomputing.
 \end{enumerate}
 
 \section{Conclusion, Systems Limitations, and Future Work}
 \label{sec:conclusion}
 
-This study benchmarked 60 attempted model--runtime--precision execution pathways (45 core FP32/FP16 plus 15 INT8) for self-supervised power converter anomaly detectors on the NVIDIA Jetson Nano. Implementing an end-to-end decision validation gate identified 37 validated and 8 fidelity-rejected core configurations; all 15 INT8 configurations were non-deployable. INT8 was systematically analyzed and excluded due to Maxwell hardware limitations, ONNX parser QDQ rejections, and decision corruption. 
+This study benchmarked 60 attempted model--runtime--precision execution pathways (45 core FP32/FP16 plus 15 INT8) for self-supervised power converter anomaly detectors trained in FP32 and deployed strictly via Post-Training Quantization on the NVIDIA Jetson Nano. Implementing an end-to-end decision validation gate identified 37 validated and 8 fidelity-rejected core configurations (a split invariant across acceptance thresholds in $[0.71\%, 1.50\%)$); all 15 INT8 configurations were non-deployable. INT8 was systematically analyzed and excluded due to Maxwell hardware limitations, ONNX parser QDQ rejections, and 100\% outward false-alarm collapse. 
 
-The optimal validated operating point is MLP in TensorFlow Lite FP32, achieving 0.168 ms latency, 710.15 inferences/s, and 2.91 mJ dynamic energy per inference. For recurrent architectures, TensorRT FP16 enables practical deployment with $43\times$--$52\times$ latency reductions, while Transformer models deploy safely only in FP32.
+The optimal validated operating point is MLP in TensorFlow Lite FP32, achieving $0.168\pm0.010$~ms latency ($0.235$~ms max, $5.554$~ms worst-case end-to-end detector latency), 710.15 inferences/s, and 2.91 mJ dynamic energy per inference, while Conv1D in TensorFlow Lite FP16 achieves the highest diagnostic F1 ($0.8905$) at $0.492\pm0.045$~ms ($4.342$~ms worst-case detector latency). For recurrent architectures, TensorRT FP16 enables practical deployment with $43\times$--$52\times$ latency reductions, while Transformer models deploy safely only in FP32 ($2.993\pm0.049$~ms, $5.396$~ms worst-case detector latency).
 
 \subsection{Systems-Level Limitations and Future Research Trajectories}
 While this work establishes rigorous benchmarking and fidelity-gating protocols, three key systems-level limitations define the future research agenda:
 \begin{enumerate}
-    \item \textbf{Hardware Generational Bound (Maxwell vs. Modern Edge Accelerators):} The Maxwell Tegra X1 testbed lacks hardware integer dot-product units (DP4A) and Tensor Cores. Future research will benchmark modern edge SoCs (e.g., NVIDIA Jetson Orin Nano / Orin NX with Ampere CC 8.7) and evaluate whether Quantization-Aware Training (QAT) with Learnable Step Size Quantization (LSQ) can adaptively preserve the narrow metric separation around threshold $\gamma$, unlocking low-power integer acceleration without decision flips.
-    \item \textbf{Neural Backbone vs. End-to-End Signal Chain Integration:} The present study benchmarks model forward propagation and $k$-NN reference bank scoring. A complete production edge instrument requires integrating front-end analog-to-digital converter (ADC) DMA streaming, hardware FFT/chirp excitation generation, and flash memory wear-leveling into a unified bare-metal or real-time operating system (RTOS) firmware architecture.
+    \item \textbf{Hardware Generational Bound (Maxwell vs. Modern Edge Accelerators):} The Maxwell Tegra X1 testbed lacks hardware integer dot-product units (DP4A) and Tensor Cores. Future research will benchmark modern edge SoCs (e.g., NVIDIA Jetson Orin Nano / Orin NX with Ampere CC 8.7) and empirically test the hypothesis that Quantization-Aware Training (QAT)~\cite{jacob2018quantization,nagel2021whitepaper} with Learned Step Size Quantization (LSQ)~\cite{esser2020learned} can preserve the narrow metric separation around threshold $\gamma$ in one-class anomaly detectors, potentially unlocking low-power integer acceleration without decision flips.
+    \item \textbf{Neural Backbone vs. End-to-End Signal Chain Integration:} The present study benchmarks model forward propagation and embedding-space reference-bank scoring (regularized Mahalanobis and $k$-NN). A complete production edge instrument requires integrating front-end analog-to-digital converter (ADC) DMA streaming, hardware FFT/chirp excitation generation, and flash memory wear-leveling into a unified bare-metal or real-time operating system (RTOS) firmware architecture.
     \item \textbf{Dynamic Environmental Drift (Thermal and Voltage Variations):} The decision threshold $\gamma$ is calibrated under static temperature and input voltage conditions. In industrial field deployments, ambient temperature fluctuations ($ -40^\circ\text{C}$ to $+85^\circ\text{C}$) and wide input voltage variations shift nominal baseline responses. Future work will investigate adaptive online threshold compensation algorithms that dynamically track thermal and electrical operating points without retraining.
 \end{enumerate}
 
@@ -404,7 +552,9 @@ Benchmarking scripts, serialized models, compiled TensorRT plans, and raw execut
 \section*{Conflict of Interest Statement}
 The authors declare no competing financial or non-financial interests.
 
+{\small
 \bibliographystyle{IEEEtran}
 \bibliography{references}
+}
 
 \end{document}
