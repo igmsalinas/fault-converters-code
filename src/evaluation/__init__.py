@@ -25,6 +25,13 @@ from .fault_analysis import (
     inject_fra_measurement_noise,
     paired_sign_flip_test,
 )
+from .physical_residual import (
+    DEFAULT_HEALTHY_BOUNDS,
+    SSAFitResult,
+    SSAManifoldResidualDetector,
+    compute_matched_fpr_recall,
+    wilson_confidence_interval,
+)
 try:
     from .attribution import (
         DEFAULT_FREQUENCY_BANDS_HZ,
@@ -81,4 +88,10 @@ __all__ = [
     "compute_prevalence_adjusted_prauc",
     "inject_fra_measurement_noise",
     "paired_sign_flip_test",
+    # Physical SSA residual comparator
+    "DEFAULT_HEALTHY_BOUNDS",
+    "SSAFitResult",
+    "SSAManifoldResidualDetector",
+    "compute_matched_fpr_recall",
+    "wilson_confidence_interval",
 ] + _ATTRIBUTION_EXPORTS + _VISUALIZATION_EXPORTS

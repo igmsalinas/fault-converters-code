@@ -1,0 +1,28 @@
+{
+  "converter": "buck",
+  "dataset_name": "dataset_03_independent",
+  "n_planned": 280,
+  "n_completed": 280,
+  "components": [
+    "Cout",
+    "Esr_C",
+    "Lout",
+    "Esr_L",
+    "Rds_1",
+    "Rout"
+  ],
+  "nominal_parameters": {
+    "Simview": 0,
+    "Vin": 50.0,
+    "fsw": 100000.0,
+    "Rout": 4.0,
+    "Lout": 0.0002,
+    "Cout": 0.0001,
+    "D": 0.4,
+    "Rds_1": 0.01,
+    "Rds_2": 0.01,
+    "Esr_L": 0.1,
+    "Esr_C": 0.02
+  },
+  "timestamp": "2026-12-13T15:24:57.419371+00:00"
+}

@@ -1,0 +1,302 @@
+{
+  "n_total_pairs": 138,
+  "n_main_3tier_pairs": 135,
+  "anchor_fp": {
+    "n_anchors": 9,
+    "tf_ssa_mean_fp_rate": 0.08888888888888889,
+    "lw_fp": 1,
+    "ssa_res_uniform_fp": 1
+  },
+  "cout070_nominal_psim": [
+    {
+      "load_ohm": 2.0,
+      "nom_ratio_rel_fault_l2": 0.1399593511829988,
+      "nom_ratio_rel_delta_l2": 0.6585878837399112,
+      "nom_ratio_delta_cosine": 0.9658905454584259,
+      "known_load_rel_fault_l2": 0.00032991775763837553,
+      "tf_ssa_detect_rate": 1.0
+    },
+    {
+      "load_ohm": 4.0,
+      "nom_ratio_rel_fault_l2": 0.00038523364985083023,
+      "nom_ratio_rel_delta_l2": 0.0009335031844675301,
+      "nom_ratio_delta_cosine": 0.9999996144243866,
+      "known_load_rel_fault_l2": 0.00038523364985083023,
+      "tf_ssa_detect_rate": 1.0
+    },
+    {
+      "load_ohm": 8.0,
+      "nom_ratio_rel_fault_l2": 0.2517479344107793,
+      "nom_ratio_rel_delta_l2": 0.37264709602728474,
+      "nom_ratio_delta_cosine": 0.9693298186356049,
+      "known_load_rel_fault_l2": 0.0007452676256227984,
+      "tf_ssa_detect_rate": 0.0
+    }
+  ],
+  "by_mode_and_load": {
+    "Cout": {
+      "2ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.17850478248967105,
+        "median_nom_rel_delta_l2": 0.6550311184346354,
+        "median_nom_unit_only_rel_fault_l2": 0.16460507959814366,
+        "median_anchor_rel_nom_load_fault_l2": 0.17288045629207233,
+        "median_known_load_rel_fault_l2": 0.0002615993315786562,
+        "median_delta_cosine": 0.9607449528085823,
+        "median_resonance_nom_rel_fault_l2": 0.2933670019829928,
+        "median_dc_nom_rel_fault_l2": 0.008472656591845,
+        "median_hf_nom_rel_fault_l2": 0.11931326299833891,
+        "tf_ssa_detect_all_tiers": 0.9666666666666666,
+        "tf_ssa_detect_inband": 1.0,
+        "lw_detect_all_tiers": 1.0,
+        "ssa_res_uniform_detect_all_tiers": 1.0
+      },
+      "4ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.17205109420124431,
+        "median_nom_rel_delta_l2": 0.29049827740415274,
+        "median_nom_unit_only_rel_fault_l2": 0.000454611374656348,
+        "median_anchor_rel_nom_load_fault_l2": 0.1255452257171605,
+        "median_known_load_rel_fault_l2": 0.000454611374656348,
+        "median_delta_cosine": 0.9994925373267093,
+        "median_resonance_nom_rel_fault_l2": 0.23310996139855414,
+        "median_dc_nom_rel_fault_l2": 0.008808721175196467,
+        "median_hf_nom_rel_fault_l2": 0.12593984592032587,
+        "tf_ssa_detect_all_tiers": 0.8666666666666667,
+        "tf_ssa_detect_inband": 1.0,
+        "lw_detect_all_tiers": 0.7777777777777778,
+        "ssa_res_uniform_detect_all_tiers": 0.5555555555555556
+      },
+      "8ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.3486493661124136,
+        "median_nom_rel_delta_l2": 0.4466474225770879,
+        "median_nom_unit_only_rel_fault_l2": 0.2807477128403446,
+        "median_anchor_rel_nom_load_fault_l2": 0.3486493661124136,
+        "median_known_load_rel_fault_l2": 0.0005458673831889101,
+        "median_delta_cosine": 0.9668429173192025,
+        "median_resonance_nom_rel_fault_l2": 0.43132210436375207,
+        "median_dc_nom_rel_fault_l2": 0.008550378160160408,
+        "median_hf_nom_rel_fault_l2": 0.12854968818058998,
+        "tf_ssa_detect_all_tiers": 0.7777777777777778,
+        "tf_ssa_detect_inband": 1.0,
+        "lw_detect_all_tiers": 0.8888888888888888,
+        "ssa_res_uniform_detect_all_tiers": 0.4444444444444444
+      }
+    },
+    "Esr_C": {
+      "2ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.01405841118091899,
+        "median_nom_rel_delta_l2": 0.5620863790906675,
+        "median_nom_unit_only_rel_fault_l2": 0.01405841118091899,
+        "median_anchor_rel_nom_load_fault_l2": 0.01405841118091899,
+        "median_known_load_rel_fault_l2": 0.00013258166633329022,
+        "median_delta_cosine": 0.9665773172914668,
+        "median_resonance_nom_rel_fault_l2": 0.023630293149294566,
+        "median_dc_nom_rel_fault_l2": 0.00012420442345726387,
+        "median_hf_nom_rel_fault_l2": 0.032636123776206,
+        "tf_ssa_detect_all_tiers": 0.5444444444444444,
+        "tf_ssa_detect_inband": 0.6833333333333332,
+        "lw_detect_all_tiers": 0.5555555555555556,
+        "ssa_res_uniform_detect_all_tiers": 1.0
+      },
+      "4ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.01218591873530875,
+        "median_nom_rel_delta_l2": 0.27339196047752806,
+        "median_nom_unit_only_rel_fault_l2": 0.0002139895416896306,
+        "median_anchor_rel_nom_load_fault_l2": 0.019108545949640687,
+        "median_known_load_rel_fault_l2": 0.0003010505383980155,
+        "median_delta_cosine": 0.9619996251782889,
+        "median_resonance_nom_rel_fault_l2": 0.017355018328743647,
+        "median_dc_nom_rel_fault_l2": 6.913685919847686e-05,
+        "median_hf_nom_rel_fault_l2": 0.029166049213937607,
+        "tf_ssa_detect_all_tiers": 0.6000000000000001,
+        "tf_ssa_detect_inband": 0.8333333333333334,
+        "lw_detect_all_tiers": 0.3333333333333333,
+        "ssa_res_uniform_detect_all_tiers": 0.8888888888888888
+      },
+      "8ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.03429200944997079,
+        "median_nom_rel_delta_l2": 0.45958860684654923,
+        "median_nom_unit_only_rel_fault_l2": 0.027687053973713724,
+        "median_anchor_rel_nom_load_fault_l2": 0.04528977674180148,
+        "median_known_load_rel_fault_l2": 0.0005376889755675593,
+        "median_delta_cosine": 0.9211385561777071,
+        "median_resonance_nom_rel_fault_l2": 0.043702282815123665,
+        "median_dc_nom_rel_fault_l2": 8.053818099410922e-05,
+        "median_hf_nom_rel_fault_l2": 0.028454202520162016,
+        "tf_ssa_detect_all_tiers": 0.5444444444444445,
+        "tf_ssa_detect_inband": 0.7666666666666666,
+        "lw_detect_all_tiers": 0.3333333333333333,
+        "ssa_res_uniform_detect_all_tiers": 0.8888888888888888
+      }
+    },
+    "Lout": {
+      "2ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.25194887233870994,
+        "median_nom_rel_delta_l2": 0.5450132773531154,
+        "median_nom_unit_only_rel_fault_l2": 0.18607118832399036,
+        "median_anchor_rel_nom_load_fault_l2": 0.18607118832399036,
+        "median_known_load_rel_fault_l2": 0.0003146875171075749,
+        "median_delta_cosine": 0.9164107903721691,
+        "median_resonance_nom_rel_fault_l2": 0.37145108344818883,
+        "median_dc_nom_rel_fault_l2": 0.020834534115597353,
+        "median_hf_nom_rel_fault_l2": 0.01094181822353752,
+        "tf_ssa_detect_all_tiers": 0.8777777777777778,
+        "tf_ssa_detect_inband": 1.0,
+        "lw_detect_all_tiers": 0.6666666666666666,
+        "ssa_res_uniform_detect_all_tiers": 0.4444444444444444
+      },
+      "4ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.14082888651576644,
+        "median_nom_rel_delta_l2": 0.25381168659916215,
+        "median_nom_unit_only_rel_fault_l2": 0.0004322730413492862,
+        "median_anchor_rel_nom_load_fault_l2": 0.11421466865537643,
+        "median_known_load_rel_fault_l2": 0.0004322730413492862,
+        "median_delta_cosine": 0.9736961384893872,
+        "median_resonance_nom_rel_fault_l2": 0.18242656414885833,
+        "median_dc_nom_rel_fault_l2": 0.0036561797290938875,
+        "median_hf_nom_rel_fault_l2": 0.009734272375549335,
+        "tf_ssa_detect_all_tiers": 0.6666666666666666,
+        "tf_ssa_detect_inband": 0.8333333333333334,
+        "lw_detect_all_tiers": 0.6666666666666666,
+        "ssa_res_uniform_detect_all_tiers": 0.4444444444444444
+      },
+      "8ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.30413362978027453,
+        "median_nom_rel_delta_l2": 0.38477176146672415,
+        "median_nom_unit_only_rel_fault_l2": 0.2760329888788418,
+        "median_anchor_rel_nom_load_fault_l2": 0.2963653940322062,
+        "median_known_load_rel_fault_l2": 0.0007439586173780038,
+        "median_delta_cosine": 0.9510451266161909,
+        "median_resonance_nom_rel_fault_l2": 0.3606598831340857,
+        "median_dc_nom_rel_fault_l2": 0.01692369389015304,
+        "median_hf_nom_rel_fault_l2": 0.00959630913330169,
+        "tf_ssa_detect_all_tiers": 0.8333333333333334,
+        "tf_ssa_detect_inband": 0.9,
+        "lw_detect_all_tiers": 0.8888888888888888,
+        "ssa_res_uniform_detect_all_tiers": 0.7777777777777778
+      }
+    },
+    "Esr_L": {
+      "2ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.05325070801098134,
+        "median_nom_rel_delta_l2": 0.492529246800999,
+        "median_nom_unit_only_rel_fault_l2": 0.05325070801098134,
+        "median_anchor_rel_nom_load_fault_l2": 0.05302198331193217,
+        "median_known_load_rel_fault_l2": 0.00015950643158965764,
+        "median_delta_cosine": 0.9059474437066928,
+        "median_resonance_nom_rel_fault_l2": 0.07176095769558441,
+        "median_dc_nom_rel_fault_l2": 0.03094766494143973,
+        "median_hf_nom_rel_fault_l2": 0.004656210149641401,
+        "tf_ssa_detect_all_tiers": 1.0,
+        "tf_ssa_detect_inband": 1.0,
+        "lw_detect_all_tiers": 1.0,
+        "ssa_res_uniform_detect_all_tiers": 1.0
+      },
+      "4ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.027359862979349624,
+        "median_nom_rel_delta_l2": 0.1882031761917428,
+        "median_nom_unit_only_rel_fault_l2": 0.00020602291941082803,
+        "median_anchor_rel_nom_load_fault_l2": 0.024255492409613087,
+        "median_known_load_rel_fault_l2": 0.00022202858333832159,
+        "median_delta_cosine": 0.9821802797178584,
+        "median_resonance_nom_rel_fault_l2": 0.040145861125464616,
+        "median_dc_nom_rel_fault_l2": 0.0026986424873572073,
+        "median_hf_nom_rel_fault_l2": 0.007101254500626838,
+        "tf_ssa_detect_all_tiers": 0.8222222222222223,
+        "tf_ssa_detect_inband": 0.9833333333333334,
+        "lw_detect_all_tiers": 0.4444444444444444,
+        "ssa_res_uniform_detect_all_tiers": 0.8888888888888888
+      },
+      "8ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.07138916604685908,
+        "median_nom_rel_delta_l2": 0.31517206716647767,
+        "median_nom_unit_only_rel_fault_l2": 0.07138916604685908,
+        "median_anchor_rel_nom_load_fault_l2": 0.08538891891648678,
+        "median_known_load_rel_fault_l2": 0.0004851279919448649,
+        "median_delta_cosine": 0.9655164760478315,
+        "median_resonance_nom_rel_fault_l2": 0.09112264735011612,
+        "median_dc_nom_rel_fault_l2": 0.020167538168426365,
+        "median_hf_nom_rel_fault_l2": 0.007096642171945496,
+        "tf_ssa_detect_all_tiers": 0.4222222222222222,
+        "tf_ssa_detect_inband": 0.6333333333333333,
+        "lw_detect_all_tiers": 0.0,
+        "ssa_res_uniform_detect_all_tiers": 0.6666666666666666
+      }
+    },
+    "Rds_1": {
+      "2ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.007556213931377386,
+        "median_nom_rel_delta_l2": 0.4317880147839459,
+        "median_nom_unit_only_rel_fault_l2": 0.008090354543387709,
+        "median_anchor_rel_nom_load_fault_l2": 0.008677843260967565,
+        "median_known_load_rel_fault_l2": 4.4404096458832165e-06,
+        "median_delta_cosine": 0.9064689475900769,
+        "median_resonance_nom_rel_fault_l2": 0.009199982949256672,
+        "median_dc_nom_rel_fault_l2": 0.005549765389782542,
+        "median_hf_nom_rel_fault_l2": 0.002651883249447535,
+        "tf_ssa_detect_all_tiers": 0.5,
+        "tf_ssa_detect_inband": 0.6833333333333332,
+        "lw_detect_all_tiers": 0.3333333333333333,
+        "ssa_res_uniform_detect_all_tiers": 0.3333333333333333
+      },
+      "4ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.00378169704489919,
+        "median_nom_rel_delta_l2": 0.21053808295672538,
+        "median_nom_unit_only_rel_fault_l2": 0.000199492068679308,
+        "median_anchor_rel_nom_load_fault_l2": 0.002363380361174494,
+        "median_known_load_rel_fault_l2": 0.00020004616695783555,
+        "median_delta_cosine": 0.9810219712941022,
+        "median_resonance_nom_rel_fault_l2": 0.0052282551162130125,
+        "median_dc_nom_rel_fault_l2": 0.0010835499195670716,
+        "median_hf_nom_rel_fault_l2": 0.0009705954127617719,
+        "tf_ssa_detect_all_tiers": 0.4333333333333333,
+        "tf_ssa_detect_inband": 0.5499999999999999,
+        "lw_detect_all_tiers": 0.0,
+        "ssa_res_uniform_detect_all_tiers": 0.3333333333333333
+      },
+      "8ohm": {
+        "n_pairs": 9,
+        "median_nom_rel_fault_l2": 0.009762413311118764,
+        "median_nom_rel_delta_l2": 0.34839711500063736,
+        "median_nom_unit_only_rel_fault_l2": 0.009762413311118764,
+        "median_anchor_rel_nom_load_fault_l2": 0.013924065727726444,
+        "median_known_load_rel_fault_l2": 0.00043370813115877784,
+        "median_delta_cosine": 0.9505865849679702,
+        "median_resonance_nom_rel_fault_l2": 0.011573879433367351,
+        "median_dc_nom_rel_fault_l2": 0.004499704865991392,
+        "median_hf_nom_rel_fault_l2": 0.0023893476239081795,
+        "tf_ssa_detect_all_tiers": 0.044444444444444446,
+        "tf_ssa_detect_inband": 0.05000000000000001,
+        "lw_detect_all_tiers": 0.2222222222222222,
+        "ssa_res_uniform_detect_all_tiers": 0.4444444444444444
+      }
+    }
+  },
+  "correlations_with_tf_detection": {
+    "spearman_nom_rel_fault_l2_vs_detect": {
+      "rho": 0.48066184915176186,
+      "p": 3.6306991539291646e-09
+    },
+    "spearman_nom_rel_delta_l2_vs_detect": {
+      "rho": 0.18260136880195432,
+      "p": 0.03402601801531143
+    },
+    "spearman_delta_cosine_vs_detect": {
+      "rho": -0.07473395843382764,
+      "p": 0.38898413703847307
+    }
+  }
+}
