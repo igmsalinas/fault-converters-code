@@ -249,7 +249,7 @@ def build_fig04_pr_and_ablation() -> None:
     ax.set_ylim(0.0, 1.04)
     ax.set_xlabel("Recall (True Positive Rate)")
     ax.set_ylabel(r"Prevalence-Adjusted Precision ($\pi = 5\%$)")
-    ax.set_title("(a) Precision-recall at 5% prevalence (clean dataset_02)", loc="left", pad=8)
+    ax.set_title("(a) Precision-recall at 5% prevalence (clean)", loc="left", pad=8)
     _style_ax(ax)
     ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.9)
 
@@ -295,7 +295,7 @@ def build_fig04_pr_and_ablation() -> None:
     ax2.set_xticklabels([lbl for _, lbl in reg_order])
     ax2.set_ylim(0.42, 1.07)
     ax2.set_ylabel("Score across 10 paired seeds (mean ± SD)")
-    ax2.set_title("(b) Paired training ablation on dataset_02", loc="left", pad=8)
+    ax2.set_title("(b) Paired training ablation", loc="left", pad=8)
     _style_ax(ax2, grid_axis="y")
     ax2.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.0)
 
@@ -368,7 +368,7 @@ def build_fig05_lofo_and_encoders() -> None:
     ax.set_xticks(x)
     ax.set_xticklabels(xlabels)
     ax.set_ylim(0.0, 122.0)
-    ax.set_ylabel("Single-fault recall at p97.5 [%]")
+    ax.set_ylabel("Single-fault recall at 97.5th-pct threshold [%]")
     ax.set_title("(a) Leave-One-Fault-Out (LOFO) generalization", loc="left", pad=8)
     _style_ax(ax, grid_axis="y")
     ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.9)
@@ -669,7 +669,7 @@ def build_graphical_abstract() -> None:
     ax.text(55.0, 17.5, "Directional alignment cos > 0.91 across 2–8 Ω\nZero fault samples · Zero online load sensors", fontsize=7.5, ha="center", color=MUTED)
     ax.add_patch(FancyBboxPatch((39.8, 6.2), 30.4, 8.2, boxstyle="round,pad=0.3", facecolor="#EBF3F9", edgecolor=NAVY, lw=0.9))
     ax.text(55.0, 12.0, "Contrastive Self-Attention (CARLA-Transformer)", fontsize=7.2, fontweight="bold", color=NAVY, ha="center")
-    ax.text(55.0, 8.2, "All-to-all spectral reference + resonance notch\nZero-label 5-NN scoring & p97.5 calibration", fontsize=7.2, color=INK, ha="center")
+    ax.text(55.0, 8.2, "All-to-all spectral reference + resonance notch\nZero-label 5-NN scoring, 97.5th-percentile threshold", fontsize=7.2, color=INK, ha="center")
 
     # Arrow 2 -> 3
     ax.add_patch(FancyArrowPatch((72.8, 19.5), (76.2, 19.5), arrowstyle="-|>", mutation_scale=15, lw=2.0, color=TEAL))
@@ -731,7 +731,7 @@ def build_all_tables() -> None:
     t1 = r"""
 \begin{table*}[!t]
 \centering
-\caption{Electrical parameters and prescribed sampling intervals for the switched synchronous buck converter benchmarks. Guard-band intervals are evaluated exclusively in the independent validation cohort (\texttt{dataset\_03\_independent}) and never used during training.}
+\caption{Electrical parameters and prescribed sampling intervals for the switched synchronous buck converter benchmarks. Guard-band intervals are used only in the independent cohort and never during training.}
 \label{tab:converter_parameters}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
@@ -811,7 +811,7 @@ Operating load & $R_{\mathrm{out}}$ & $4.0\,\Omega$ & $2.0\text{--}8.0\,\Omega$ 
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Clean variable-load detection benchmark on \texttt{dataset\_02} ($n=100$ healthy and $n=210$ faulty test sweeps, comprising $113$ isolated single faults and $97$ compound faults). All one-class detectors use strict zero-anomaly-label calibration at the healthy validation 97.5th percentile (\texttt{p97.5}); SSA residuals fit the bounded healthy plant family (Eq.~\eqref{eq:gvd_exact}) with unknown load $R \in [2, 8]\,\Omega$. Per-mode columns report isolated single-fault recall (\%) with exact test group sizes.}
+\caption{Clean benchmark on the variable-load test split ($100$ healthy and $210$ faulty sweeps: $113$ isolated and $97$ compound faults). All one-class detectors are thresholded at the 97.5th percentile of healthy validation scores. SSA residuals fit the healthy plant family of Eq.~\eqref{eq:gvd_exact} with unknown load $R \in [2, 8]\,\Omega$. Per-mode columns give isolated-fault recall (\%) with test group sizes.}
 \label{tab:variable_load_benchmark}
 \scriptsize
 \setlength{\tabcolsep}{3.2pt}
@@ -857,7 +857,7 @@ Detector & labels & $\Fmain$ & $\AP$ & AUC & ($n{=}100$) & ($n{=}23$) & ($n{=}28
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Paired ten-seed ablation of the Transformer backbone on \texttt{dataset\_02} with matched weight initializations (\texttt{seeds 200042--200051}). $\Delta\Fmain$ denotes the mean paired improvement obtained by SSA-ratio negatives with exact two-sided sign-flip $p$-values (unadjusted, conditional on the test split).}
+\caption{Paired ten-seed ablation of the Transformer on the variable-load benchmark (matched initializations per seed). $\Delta\Fmain$ is the mean paired gain from SSA-ratio negatives, with exact two-sided sign-flip $p$-values.}
 \label{tab:10seed_ablation}
 \scriptsize
 \setlength{\tabcolsep}{4pt}
@@ -901,7 +901,7 @@ Training objective and scorer & $\Fmain$ & $\AP$ & ROC AUC & $\mathrm{ESR}_C$ (\
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Strict five-mode Leave-One-Fault-Out (LOFO) evaluation of the SSA-ratio Transformer over five seeds (\texttt{200042--200046}). In each row, the target fault mode is completely excluded from the negative generator during training and evaluated zero-shot on held-out single-component test sweeps.}
+\caption{Leave-one-fault-out (LOFO) evaluation of the SSA-ratio Transformer over five seeds. In each row, the target mode is excluded from negative synthesis and evaluated zero-shot on isolated test faults.}
 \label{tab:lofo_generalization}
 \footnotesize
 \setlength{\tabcolsep}{5pt}
@@ -951,7 +951,7 @@ Omitted mode & $n$ & Held-out ROC AUC & Included recall (\%) & Omitted mean $\pm
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Paired healthy--fault audit in switched Altair PSIM 2026 (\texttt{dataset\_03\_paired\_ratio\_audit}, 135 three-tier matched pairs across nominal and two tolerance units per load). Each faulty sweep shares exact load and non-faulted component values with its healthy anchor. Errors compare $H_{\mathrm{healthy}}(R)\,\Gamma(4\,\Omega)$ against true switched $H_{\mathrm{fault}}(R)$, contrasted with the oracle known-load ratio $\Gamma(R)$, perturbation cosine alignment, and apples-to-apples frozen in-band recalls (matching Fig.~\ref{fig:fig03}(b)).}
+\caption{Matched-pair audit of the nominal-load ratio (135 healthy--fault pairs at $2$, $4$ and $8\,\Omega$). Each faulty sweep shares load and non-faulted component values with its healthy anchor. Errors compare $H_{\mathrm{healthy}}(R)\,\Gamma(4\,\Omega)$ with the simulated $H_{\mathrm{fault}}(R)$; the oracle column uses the known-load ratio $\Gamma(R)$. Recall columns give frozen in-band recall, as in Fig.~\ref{fig:fig03}(b).}
 \label{tab:paired_ratio_audit}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -1002,7 +1002,7 @@ Mode & Load & $e/\|H_f\|_2$ (\%) & $e/\|H_f\|_2$ (\%) & $e/\|\Delta H\|_2$ (\%) 
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Seven-level polar FRA measurement-noise sweep on \texttt{dataset\_02}, separating \textbf{frozen} calibration (clean reference bank and clean \texttt{p97.5} threshold applied unchanged to noisy test sweeps) from \textbf{recalibrated} operation (healthy noisy calibration at each jitter level). Parentheses indicate observed test false positives out of $100$ healthy sweeps (note that $100/100$ FP produces a trivial all-positive $\mathrm{F1}=0.8077$).}
+\caption{FRA measurement-noise sweep on the variable-load benchmark. \emph{Frozen}: clean reference bank and threshold applied unchanged to noisy test sweeps. \emph{Recalibrated}: threshold (and Transformer reference bank) recomputed on noisy healthy sweeps. Parentheses give false positives out of $100$ healthy sweeps; $100/100$ corresponds to the trivial all-positive $\mathrm{F1}=0.8077$.}
 \label{tab:fra_noise_sweep}
 \scriptsize
 \setlength{\tabcolsep}{3.0pt}
@@ -1025,7 +1025,7 @@ $[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1
     if ho is not None:
         t7_rows = []
         # Part (a): Independent cohort (frozen dataset_02 detectors)
-        t7_rows.append(r"\multicolumn{9}{l}{\textit{(a) Independent PSIM cohort (\texttt{dataset\_03\_independent}, frozen \texttt{dataset\_02} detectors; $n=100$ healthy, $n=75$ in-band, $n=75$ guard-band)}} \\")
+        t7_rows.append(r"\multicolumn{9}{l}{\textit{(a) Independent cohort, frozen detectors ($n=100$ healthy, $75$ in-band, $75$ guard-band faults)}} \\")
         for dk, dlbl in [
             ("carla_transformer_ssa", r"\textbf{SSA-ratio Transformer (10 seeds)}"),
             ("mahalanobis_lw", "Mahalanobis (Ledoit--Wolf)"),
@@ -1098,7 +1098,7 @@ $[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1
             r"""
 \begin{table*}[!t]
 \centering
-\caption{Out-of-cohort generalization in switched Altair PSIM 2026: (a) frozen \texttt{dataset\_02} detectors evaluated on fresh healthy sweeps, fresh isolated in-band faults, and unseen intermediate guard-band faults; (b--c) strict unseen-load holdout retraining (5 paired seeds for neural detectors) comparing clean and $0.15\,\mathrm{dB} / 0.75^\circ$ noisy operation on the exact same physical states.}
+\caption{Generalization beyond the main test split. (a) Detectors trained on the variable-load benchmark, applied unchanged to the independent cohort. (b--c) Retraining with load intervals held out (five seeds for neural detectors), clean and with $0.15\,\mathrm{dB} / 0.75^\circ$ jitter.}
 \label{tab:independent_and_load_holdout}
 \scriptsize
 \setlength{\tabcolsep}{3.5pt}
@@ -1135,7 +1135,7 @@ Detector & FPR & F1 & $\AP$ & F1 (recal.) & $\AP$ & mFPR5$^\dagger$ & Seen F1$^\
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Comparison of five neural encoder architectures trained with identical nominal-load SSA transfer-ratio negatives on \texttt{dataset\_02} (five paired seeds, \texttt{200042--200046}). Bracketed value gives the GRU median across seeds.}
+\caption{Five encoder architectures trained with the same SSA-ratio negatives (five paired seeds). The bracketed value is the GRU median across seeds.}
 \label{tab:encoder_backbones}
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}
@@ -1177,7 +1177,7 @@ Encoder & Clean $\Fmain$ & Noisy 0.15 dB $\Fmain$ & $\AP$ & $\mathrm{ESR}_C$ (\%
         r"""
 \begin{table*}[!t]
 \centering
-\caption{Representation-versus-scorer decoupling across ten seeds on \texttt{dataset\_02}. Values report $\Fmain$ across four post-hoc zero-label scorers and $\AP$ under 5-NN scoring.}
+\caption{Representation versus scorer over ten seeds: $\Fmain$ for four zero-label scorers applied to the same embeddings, and $\AP$ under 5-NN scoring.}
 \label{tab:representation_vs_scorer}
 \footnotesize
 \setlength{\tabcolsep}{4.5pt}

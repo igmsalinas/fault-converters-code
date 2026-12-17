@@ -131,9 +131,22 @@ def run_audit() -> List[str]:
         ("Holdout interp TF noisy AP05", f"{interp['carla_transformer_ssa']['unseen_noisy015_recalibrated']['auc_pr_pi05']['mean']:.4f}"),
         ("Holdout interp Heur clean AP05", f"{interp['carla_transformer_heuristic']['unseen_clean']['auc_pr_pi05']['mean']:.4f}"),
     ]
+    # Headline numbers must appear verbatim in the prose or in a generated table.
+    table_text = "".join(
+        (PAPER_DIR / rel).read_text(encoding="utf-8")
+        for rel in re.findall(r"\\input\{(tables/[^}]+)\}", tex)
+        if (PAPER_DIR / rel).exists()
+    )
     for label, val in checks:
-        if val not in tex:
-            errors.append(f"Expected verified figure {label}={val} not found verbatim in main.tex")
+        if val not in tex and val not in table_text:
+            errors.append(f"Expected verified figure {label}={val} not found in main.tex or its tables")
+
+    # 7. Reader-facing text must not leak code identifiers, folder names or seeds.
+    clutter = re.compile(r"dataset\\?_0\d|\\texttt\{|p97\.5|healthy\\?_rms|SW\\?_Mosfet|seeds? 2000\d\d|psimapipy|\.tar\.gz")
+    for name, text in [("main.tex", tex), ("tables", table_text)]:
+        hits = sorted(set(m.group(0) for m in clutter.finditer(text)))
+        if hits:
+            errors.append(f"Code-style identifiers in {name}: {hits}")
 
     # Word count report
     total_w = len(_strip_tex_for_wordcount(tex).split())
