@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import csv
 import json
+import os
 import shutil
 import sys
 from pathlib import Path
@@ -23,7 +24,11 @@ from matplotlib.patches import FancyArrowPatch, FancyBboxPatch, Rectangle
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "papers" / "results" / "mlwa_study_dataset02"
-PAPER_DIR = ROOT.parent / "variable-load-fra-paper"
+PAPER_DIR = (
+    Path(os.environ["MLWA_PAPER_DIR"])
+    if os.environ.get("MLWA_PAPER_DIR")
+    else ROOT.parent / "variable-load-fra-paper"
+)
 FIG_DIR = PAPER_DIR / "figures"
 TAB_DIR = PAPER_DIR / "tables"
 
@@ -40,9 +45,16 @@ INK = "#1B1D1F"
 MUTED = "#4B525A"
 BG_SOFT = "#F6F8FA"
 
+# In matplotlib's cmr10 (OT1 layout) the code point "{" holds the en-dash glyph
+# ("|" is the em dash); use it so result figures stay in Computer Modern.
+CM_EN_DASH = "{"
+
 mpl.rcParams.update(
     {
-        "font.family": "DejaVu Sans",
+        "font.family": "serif",
+        "font.serif": ["cmr10"],
+        "mathtext.fontset": "cm",
+        "axes.formatter.use_mathtext": True,
         "font.size": 8.5,
         "axes.titlesize": 9.5,
         "axes.titleweight": "bold",
@@ -114,9 +126,16 @@ def build_fig03_paired_ratio_audit() -> None:
     mode_labels = [r"$C_{\mathrm{out}}$", r"$L_{\mathrm{out}}$", r"$\mathrm{ESR}_C$", r"$\mathrm{ESR}_L$", r"$R_{\mathrm{ds},1}$"]
     loads = ["2ohm", "4ohm", "8ohm"]
     load_labels = [r"$2\,\Omega$", r"$4\,\Omega$ (nom.)", r"$8\,\Omega$"]
+    leg_load_labels = [r"$R=2\,\Omega$", r"$R=4\,\Omega$ (nom.)", r"$R=8\,\Omega$"]
     load_colors = [TEAL, NAVY, OCHRE]
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.15), gridspec_kw={"width_ratios": [1.18, 1.0]}, constrained_layout=True)
+    fig, axes = plt.subplots(
+        1,
+        2,
+        figsize=(6.05, 3.3),
+        gridspec_kw={"width_ratios": [1.05, 1.0]},
+    )
+    fig.subplots_adjust(left=0.085, right=0.975, top=0.855, bottom=0.35, wspace=0.40)
 
     # Panel (a): Median complex L2 ratio error vs. directional cosine alignment
     ax = axes[0]
@@ -125,14 +144,24 @@ def build_fig03_paired_ratio_audit() -> None:
     offsets = [-bw, 0.0, bw]
     for li, (lk, llbl, col) in enumerate(zip(loads, load_labels, load_colors)):
         errs = [pa["by_mode_and_load"][m][lk]["median_nom_rel_fault_l2"] * 100.0 for m in modes]
-        ax.bar(x + offsets[li], errs, bw, color=col, alpha=0.88, edgecolor=INK, linewidth=0.5, label=f"Error $e/\\|H_f\\|_2$ at {llbl}")
+        ax.bar(
+            x + offsets[li],
+            errs,
+            bw,
+            color=col,
+            alpha=0.88,
+            edgecolor=INK,
+            linewidth=0.5,
+            label=leg_load_labels[li],
+        )
 
     ax.set_xticks(x)
-    ax.set_xticklabels(mode_labels)
-    ax.set_ylabel(r"Median Ratio Error $e / \|H_{\mathrm{fault}}\|_2$ [%]")
+    ax.set_xticklabels(mode_labels, fontsize=7.2)
+    ax.set_ylabel(r"Median ratio error $e / \|H_f\|_2$ [%]", fontsize=7.8)
+    ax.tick_params(axis="y", labelsize=7.0)
     ax.set_ylim(0.0, 44.0)
     _style_ax(ax, grid_axis="y")
-    ax.set_title("(a) Nominal-load ratio amplitude error vs. directional alignment", loc="left", pad=8)
+    ax.set_title("(a) Nominal-load ratio error\nvs. directional alignment", loc="left", fontsize=7.9, pad=4)
 
     # Secondary axis: directional cosine alignment cos(Delta H_synth, Delta H_true)
     ax_r = ax.twinx()
@@ -143,37 +172,45 @@ def build_fig03_paired_ratio_audit() -> None:
             x + offsets[li],
             cos_vals,
             marker="D",
-            markersize=4.8,
+            markersize=3.8,
             linestyle="None",
             color="white",
             markeredgecolor=col,
-            markeredgewidth=1.4,
-            label=r"$\cos(\Delta H_{\mathrm{synth}},\Delta H_{\mathrm{true}})$" if li == 1 else None,
+            markeredgewidth=1.2,
+            label=r"$\cos(\Delta H_{\mathrm{synth}}, \Delta H_{\mathrm{true}})$" if li == 1 else None,
         )
     ax_r.set_ylim(0.68, 1.03)
-    ax_r.set_ylabel(r"Perturbation cosine $\cos(\Delta H_{\mathrm{synth}}, \Delta H_{\mathrm{true}})$", color=MUTED)
-    ax_r.tick_params(axis="y", colors=MUTED)
+    ax_r.set_ylabel("Perturbation cosine", fontsize=7.6, color=MUTED)
+    ax_r.tick_params(axis="y", colors=MUTED, labelsize=7.0)
     ax_r.axhline(0.90, color=MUTED, linestyle=":", linewidth=0.9, alpha=0.7)
-    ax_r.text(4.42, 0.904, "0.90", fontsize=7.2, color=MUTED, ha="right", va="bottom")
+    ax_r.text(4.42, 0.904, "0.90", fontsize=6.8, color=MUTED, ha="right", va="bottom")
 
-    # Place legend cleanly in open middle-right space (above ESR_C/ESR_L/Rds_1 bars, below 0.90 line)
+    # Legend outside the axes so it cannot cover bars or cosine markers.
     h1, l1 = ax.get_legend_handles_labels()
     h2, l2 = ax_r.get_legend_handles_labels()
     ax.legend(
         h1 + h2,
         l1 + l2,
-        loc="center right",
-        bbox_to_anchor=(0.985, 0.43),
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=2,
         frameon=True,
         facecolor="white",
         framealpha=0.95,
+        edgecolor="#D0D4D8",
         fontsize=7.0,
+        labelspacing=0.28,
+        handlelength=1.4,
+        handletextpad=0.4,
+        columnspacing=0.8,
+        borderpad=0.3,
     )
 
     # Panel (b): Apples-to-apples in-band detectability heatmap (Mode x Load) from paired_ratio_audit.csv
     pair_rows = _load_csv("paired_ratio_audit.csv")
 
     ax2 = axes[1]
+    ax2.grid(False, which="both")
     mat = np.zeros((len(modes), len(loads)), dtype=np.float64)
     annots = []
     load_floats = [2.0, 4.0, 8.0]
@@ -182,25 +219,37 @@ def build_fig03_paired_ratio_audit() -> None:
         for li, (lk, lval) in enumerate(zip(loads, load_floats)):
             tf_in, lw_in, ssa_in = compute_paired_inband_recalls(pair_rows, m, lval)
             mat[mi, li] = tf_in
-            row_ann.append(f"TF: {tf_in:.0f}%\n(LW {lw_in:.0f}% | SSA {ssa_in:.0f}%)")
+            row_ann.append(f"TF {tf_in:.0f}%\nLW {lw_in:.0f}%\nSSA {ssa_in:.0f}%")
         annots.append(row_ann)
 
     im = ax2.imshow(mat, cmap="Blues", vmin=0.0, vmax=105.0, aspect="auto")
     ax2.set_xticks(np.arange(len(loads)))
-    ax2.set_xticklabels(load_labels)
+    ax2.set_xticklabels(load_labels, fontsize=7.2)
     ax2.set_yticks(np.arange(len(modes)))
-    ax2.set_yticklabels(mode_labels)
-    ax2.set_xlabel("Operating load resistance")
-    ax2.set_title("(b) In-band paired recall by mode & load (all frozen)", loc="left", pad=8)
+    ax2.set_yticklabels(mode_labels, fontsize=7.2)
+    ax2.set_xlabel("Operating load resistance", fontsize=7.8)
+    ax2.tick_params(axis="x", labelsize=7.0)
+    ax2.set_title("(b) In-band paired recall\nby mode and load", loc="left", fontsize=7.9, pad=4)
 
     for mi in range(len(modes)):
         for li in range(len(loads)):
             val = mat[mi, li]
             txt_col = "white" if val >= 62.0 else INK
-            ax2.text(li, mi, annots[mi][li], ha="center", va="center", color=txt_col, fontsize=7.2, fontweight="bold" if val >= 62.0 else "normal")
+            ax2.text(
+                li,
+                mi,
+                annots[mi][li],
+                ha="center",
+                va="center",
+                color=txt_col,
+                fontsize=6.8,
+                linespacing=1.02,
+                fontweight="bold" if val >= 62.0 else "normal",
+            )
 
-    cbar = fig.colorbar(im, ax=ax2, fraction=0.048, pad=0.03)
-    cbar.set_label("Frozen SSA-Transformer in-band recall [%]")
+    cbar = fig.colorbar(im, ax=ax2, fraction=0.046, pad=0.03)
+    cbar.set_label("Frozen in-band recall [%]", fontsize=7.4)
+    cbar.ax.tick_params(labelsize=7.0)
 
     _save_fig(fig, "fig03_paired_ratio_audit_and_detectability")
 
@@ -213,14 +262,14 @@ def build_fig04_pr_and_ablation() -> None:
     abl = _load_json("ablation_transformer_10seed_zero_label.json")
     bench = _load_json("physical_residual_and_benchmark_full.json")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.2, 4.15), constrained_layout=True)
+    fig, axes = plt.subplots(1, 2, figsize=(6.05, 3.7))
+    fig.subplots_adjust(left=0.085, right=0.985, top=0.86, bottom=0.40, wspace=0.30)
 
     # Panel (a): PR curves at pi = 5%
     ax = axes[0]
     curves = [
         ("SSA Physical Residual (uniform L2)", CRIMSON, "-", 1.9),
         ("CARLA-Transformer (SSA)", NAVY, "-", 2.3),
-        ("PCA Reconstruction (d=10)", TEAL, "--", 1.7),
         ("Mahalanobis (Ledoit-Wolf)", OCHRE, "-.", 1.7),
         ("SSA Physical Residual (healthy RMS)", PURPLE, "-.", 1.5),
         ("AE-Transformer (MSE)", "#AA3377", ":", 1.6),
@@ -233,32 +282,53 @@ def build_fig04_pr_and_ablation() -> None:
         item = pr_payload[label]
         short = (
             label.replace("CARLA-Transformer (SSA)", "SSA-ratio Transformer")
-            .replace("SSA Physical Residual (uniform L2)", "SSA residual (uniform L2)")
+            .replace("SSA Physical Residual (uniform L2)", r"SSA residual (uniform $L_2$)")
             .replace("SSA Physical Residual (healthy RMS)", "SSA residual (healthy RMS)")
             .replace("PCA Reconstruction (d=10)", "PCA (retrospective d=10)")
             .replace("Mahalanobis (Ledoit-Wolf)", "Ledoit-Wolf Mahalanobis")
-            .replace("AE-Transformer (MSE)", "Reconstruction AE (MSE)")
+            .replace("AE-Transformer (MSE)", "Recon. AE (MSE)")
             .replace("CARLA-Transformer (Heuristic)", "Heuristic negatives")
         )
         ap_val = item.get("ap_pi05", item.get("ap05"))
         std_val = item.get("std_pi05")
-        ap_str = f"{ap_val:.3f}±{std_val:.3f}" if std_val is not None else f"{ap_val:.3f}"
-        ax.plot(item["recall"], item["precision_pi05"], color=col, linestyle=ls, linewidth=lw, label=f"{short} (AP={ap_str})")
+        ap_str = f"${ap_val:.3f}\\pm{std_val:.3f}$" if std_val is not None else f"${ap_val:.3f}$"
+        ax.plot(
+            item["recall"],
+            item["precision_pi05"],
+            color=col,
+            linestyle=ls,
+            linewidth=lw,
+            label=f"{short} (AP={ap_str})",
+        )
     ax.axhline(0.05, color="#888888", linestyle=":", linewidth=1.0, label="Baseline prevalence (0.05)")
     ax.set_xlim(0.0, 1.01)
     ax.set_ylim(0.0, 1.04)
-    ax.set_xlabel("Recall (True Positive Rate)")
-    ax.set_ylabel(r"Prevalence-Adjusted Precision ($\pi = 5\%$)")
-    ax.set_title("(a) Precision-recall at 5% prevalence (clean)", loc="left", pad=8)
+    ax.set_xlabel("Recall (True Positive Rate)", fontsize=7.8)
+    ax.set_ylabel("Prevalence-adjusted precision", fontsize=7.8)
+    ax.tick_params(labelsize=7.0)
+    ax.set_title("(a) Precision-recall at 5% prevalence\n(clean)", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax)
-    ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.9)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.25),
+        ncol=1,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.6,
+        labelspacing=0.22,
+        handlelength=1.5,
+        handletextpad=0.45,
+        borderpad=0.3,
+    )
 
     # Panel (b): 10-seed paired ablation
     ax2 = axes[1]
     reg_order = [
         ("tf_physics_ssa_fixed_load", "SSA-ratio\nTransformer"),
         ("tf_recon_only_mse", "Recon. AE\n(MSE)"),
-        ("tf_recon_only_latent", "Recon. AE\n(Latent 5-NN)"),
+        ("tf_recon_only_latent", "Recon. AE\n(latent 5-NN)"),
         ("tf_heuristic", "Heuristic\nnegatives"),
     ]
     x = np.arange(len(reg_order))
@@ -270,12 +340,50 @@ def build_fig04_pr_and_ablation() -> None:
         f1_m, f1_s = np.mean(f1_vals), np.std(f1_vals, ddof=1)
         ap_m, ap_s = np.mean(ap_vals), np.std(ap_vals, ddof=1)
 
-        ax2.bar(i - bw / 2, f1_m, bw, yerr=f1_s, capsize=3, color=NAVY, alpha=0.90, edgecolor=INK, linewidth=0.5, label=r"$\mathrm{F1}_{0.975}$" if i == 0 else None)
-        ax2.bar(i + bw / 2, ap_m, bw, yerr=ap_s, capsize=3, color=OCHRE, alpha=0.90, edgecolor=INK, linewidth=0.5, label=r"$\mathrm{AP}_{0.05}$" if i == 0 else None)
+        ax2.bar(
+            i - bw / 2,
+            f1_m,
+            bw,
+            yerr=f1_s,
+            capsize=2.2,
+            color=NAVY,
+            alpha=0.90,
+            edgecolor=INK,
+            linewidth=0.5,
+            label=r"$\mathrm{F1}_{0.975}$" if i == 0 else None,
+        )
+        ax2.bar(
+            i + bw / 2,
+            ap_m,
+            bw,
+            yerr=ap_s,
+            capsize=2.2,
+            color=OCHRE,
+            alpha=0.90,
+            edgecolor=INK,
+            linewidth=0.5,
+            label=r"$\mathrm{AP}_{0.05}$" if i == 0 else None,
+        )
 
         jit = rng.uniform(-0.06, 0.06, size=len(f1_vals))
-        ax2.scatter(np.full(len(f1_vals), i - bw / 2) + jit, f1_vals, s=16, facecolor="white", edgecolor=NAVY, linewidth=0.9, zorder=5)
-        ax2.scatter(np.full(len(ap_vals), i + bw / 2) + jit, ap_vals, s=16, facecolor="white", edgecolor=OCHRE, linewidth=0.9, zorder=5)
+        ax2.scatter(
+            np.full(len(f1_vals), i - bw / 2) + jit,
+            f1_vals,
+            s=10,
+            facecolor="white",
+            edgecolor=NAVY,
+            linewidth=0.8,
+            zorder=5,
+        )
+        ax2.scatter(
+            np.full(len(ap_vals), i + bw / 2) + jit,
+            ap_vals,
+            s=10,
+            facecolor="white",
+            edgecolor=OCHRE,
+            linewidth=0.8,
+            zorder=5,
+        )
 
     lw_f1 = bench["detectors"]["mahalanobis_lw"]["zero_p975_f1"]
     ssa_f1 = bench["detectors"]["ssa_residual_uniform"]["zero_p975_f1"]
@@ -285,19 +393,33 @@ def build_fig04_pr_and_ablation() -> None:
     ax2.text(
         1.5,
         1.005,
-        "10/10 seeds improved over all controls (exact sign-flip p = 0.00195 each)",
+        "10/10 seeds improved over all controls\n(exact sign-flip p = 0.00195 each)",
         ha="center",
         va="bottom",
-        fontsize=7.3,
-        bbox=dict(boxstyle="round,pad=0.25", facecolor=BG_SOFT, edgecolor=NAVY, linewidth=0.7),
+        fontsize=6.7,
+        bbox=dict(boxstyle="round,pad=0.22", facecolor=BG_SOFT, edgecolor=NAVY, linewidth=0.6),
     )
     ax2.set_xticks(x)
-    ax2.set_xticklabels([lbl for _, lbl in reg_order])
-    ax2.set_ylim(0.42, 1.07)
-    ax2.set_ylabel("Score across 10 paired seeds (mean ± SD)")
-    ax2.set_title("(b) Paired training ablation", loc="left", pad=8)
+    ax2.set_xticklabels([lbl for _, lbl in reg_order], fontsize=6.8)
+    ax2.set_ylim(0.42, 1.12)
+    ax2.set_ylabel(r"Score (mean $\pm$ SD, 10 seeds)", fontsize=7.8)
+    ax2.tick_params(axis="y", labelsize=7.0)
+    ax2.set_title("(b) Paired training ablation", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax2, grid_axis="y")
-    ax2.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.0)
+    ax2.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.25),
+        ncol=1,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.6,
+        labelspacing=0.25,
+        handlelength=1.5,
+        handletextpad=0.45,
+        borderpad=0.3,
+    )
 
     _save_fig(fig, "fig04_pr_curves_and_10seed_ablation")
 
@@ -309,7 +431,13 @@ def build_fig05_lofo_and_encoders() -> None:
     lofo = _load_json("lofo_transformer_ssa_fixed_5seed_summary.json")
     enc = _load_json("encoder_comparison_ssa_fixed_summary.json")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.4, 4.2), gridspec_kw={"width_ratios": [1.12, 1.0]}, constrained_layout=True)
+    fig, axes = plt.subplots(
+        1,
+        2,
+        figsize=(6.3, 3.45),
+        gridspec_kw={"width_ratios": [1.12, 1.0]},
+    )
+    fig.subplots_adjust(left=0.085, right=0.985, top=0.865, bottom=0.33, wspace=0.30)
 
     # Panel (a): Strict 5-mode LOFO with mean +/- SD, median markers, and individual seeds
     ax = axes[0]
@@ -338,40 +466,89 @@ def build_fig05_lofo_and_encoders() -> None:
             inc_mean,
             bw,
             yerr=min(inc_sd, 100.0 - inc_mean) if inc_mean + inc_sd > 100 else inc_sd,
-            capsize=2.8,
+            capsize=2.2,
             color=NAVY_LIGHT,
             edgecolor=NAVY,
-            linewidth=0.7,
-            label="All 5 modes in generator (mean ± SD)" if i == 0 else None,
+            linewidth=0.6,
+            label=r"All modes (mean $\pm$ SD)" if i == 0 else None,
         )
         ax.bar(
             i + bw / 2,
             omi_mean,
             bw,
             yerr=omi_sd,
-            capsize=2.8,
+            capsize=2.2,
             color=NAVY,
             edgecolor=INK,
-            linewidth=0.7,
-            label="Target mode omitted — LOFO (mean ± SD)" if i == 0 else None,
+            linewidth=0.6,
+            label=r"Target omitted (mean $\pm$ SD)" if i == 0 else None,
         )
-        jit = rng.uniform(-0.07, 0.07, size=len(omi_vals))
-        ax.scatter(np.full(len(inc_vals), i - bw / 2) + jit, inc_vals, s=18, facecolor="white", edgecolor=NAVY, linewidth=0.9, zorder=5)
-        ax.scatter(np.full(len(omi_vals), i + bw / 2) + jit, omi_vals, s=18, facecolor="white", edgecolor=INK, linewidth=0.9, zorder=5, label="Individual seeds (n = 5)" if i == 0 else None)
+        jit = rng.uniform(-0.06, 0.06, size=len(omi_vals))
+        ax.scatter(
+            np.full(len(inc_vals), i - bw / 2) + jit,
+            inc_vals,
+            s=12,
+            facecolor="white",
+            edgecolor=NAVY,
+            linewidth=0.8,
+            zorder=5,
+        )
+        ax.scatter(
+            np.full(len(omi_vals), i + bw / 2) + jit,
+            omi_vals,
+            s=12,
+            facecolor="white",
+            edgecolor=INK,
+            linewidth=0.8,
+            zorder=5,
+            label="Individual seeds" if i == 0 else None,
+        )
         # Median marker on omitted bar
-        ax.plot([i + bw / 2 - 0.13, i + bw / 2 + 0.13], [omi_med, omi_med], color=OCHRE, linewidth=2.2, zorder=6, label="LOFO median" if i == 0 else None)
+        ax.plot(
+            [i + bw / 2 - 0.11, i + bw / 2 + 0.11],
+            [omi_med, omi_med],
+            color=OCHRE,
+            linewidth=2.0,
+            zorder=6,
+            label="LOFO median" if i == 0 else None,
+        )
 
-        y_txt = min(109.0, max(inc_mean + inc_sd, omi_mean + omi_sd, max(omi_vals)) + 4.5)
-        ax.text(i + bw / 2, y_txt, f"AUC\n{auc_med:.2f}", ha="center", va="bottom", fontsize=7.0, fontweight="bold", color=CRIMSON if auc_med < 0.85 else NAVY)
+        y_txt = max(inc_mean + inc_sd, omi_mean + omi_sd, max(omi_vals), max(inc_vals)) + 5.0
+        ax.text(
+            i + bw / 2,
+            y_txt,
+            f"AUC\n{auc_med:.2f}",
+            ha="center",
+            va="bottom",
+            fontsize=6.8,
+            fontweight="bold",
+            color=CRIMSON if auc_med < 0.85 else NAVY,
+        )
 
     xlabels = [f"{lbl}\n(n={lofo['modes'][mk]['n_test_single_fault']})" for mk, lbl in mode_order]
     ax.set_xticks(x)
-    ax.set_xticklabels(xlabels)
-    ax.set_ylim(0.0, 122.0)
-    ax.set_ylabel("Single-fault recall at 97.5th-pct threshold [%]")
-    ax.set_title("(a) Leave-One-Fault-Out (LOFO) generalization", loc="left", pad=8)
+    ax.set_xticklabels(xlabels, fontsize=6.8)
+    ax.set_ylim(0.0, 134.0)
+    ax.set_yticks([0, 20, 40, 60, 80, 100])
+    ax.set_ylabel("Single-fault recall [%]", fontsize=7.8)
+    ax.tick_params(axis="y", labelsize=7.0)
+    ax.set_title("(a) Leave-one-fault-out (LOFO)", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax, grid_axis="y")
-    ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.9)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.6,
+        labelspacing=0.25,
+        handlelength=1.4,
+        handletextpad=0.4,
+        columnspacing=0.8,
+        borderpad=0.3,
+    )
 
     # Panel (b): 5 Encoder backbones
     ax2 = axes[1]
@@ -385,25 +562,47 @@ def build_fig05_lofo_and_encoders() -> None:
     noisy_m = [enc["architectures"][a]["fra015_matched_p975_f1"]["mean"] for a in archs]
     noisy_s = [enc["architectures"][a]["fra015_matched_p975_f1"]["sample_std"] for a in archs]
 
-    ax2.bar(xa - w, clean_m, w, yerr=clean_s, capsize=2.5, color=NAVY, edgecolor=INK, linewidth=0.5, label=r"Clean $\mathrm{F1}_{0.975}$")
-    ax2.bar(xa, ap_m, w, yerr=ap_s, capsize=2.5, color=OCHRE, edgecolor=INK, linewidth=0.5, label=r"Clean $\mathrm{AP}_{0.05}$")
-    ax2.bar(xa + w, noisy_m, w, yerr=noisy_s, capsize=2.5, color=TEAL, edgecolor=INK, linewidth=0.5, label=r"Noisy 0.15 dB $\mathrm{F1}_{0.975}$")
+    ax2.bar(xa - w, clean_m, w, yerr=clean_s, capsize=2.0, color=NAVY, edgecolor=INK, linewidth=0.5, label=r"Clean $\mathrm{F1}_{0.975}$")
+    ax2.bar(xa, ap_m, w, yerr=ap_s, capsize=2.0, color=OCHRE, edgecolor=INK, linewidth=0.5, label=r"Clean $\mathrm{AP}_{0.05}$")
+    ax2.bar(xa + w, noisy_m, w, yerr=noisy_s, capsize=2.0, color=TEAL, edgecolor=INK, linewidth=0.5, label=r"Noisy 0.15 dB $\mathrm{F1}_{0.975}$")
 
     for i, val in enumerate(clean_m):
         y_top = min(1.01, val + clean_s[i] + 0.025)
-        ax2.text(i - w, y_top, f"{val:.3f}", ha="center", va="bottom", fontsize=7.1, fontweight="bold", color=NAVY)
+        ax2.text(i - w, y_top, f"{val:.3f}", ha="center", va="bottom", fontsize=6.6, fontweight="bold", color=NAVY)
     # Mark GRU median cleanly since 2/5 seeds stalled
     gru_med = enc["architectures"]["GRU"]["zero_p975_f1"]["median"]
-    ax2.plot([4 - w - 0.10, 4 - w + 0.10], [gru_med, gru_med], color="white", linewidth=2.0, zorder=5)
-    ax2.annotate(f"GRU med.\n{gru_med:.3f}", xy=(4 - w, gru_med), xytext=(3.1, 0.91), fontsize=6.8, color=MUTED, arrowprops=dict(arrowstyle="->", lw=0.7, color=MUTED))
+    ax2.plot([4 - w - 0.09, 4 - w + 0.09], [gru_med, gru_med], color="white", linewidth=1.8, zorder=5)
+    ax2.annotate(
+        f"GRU med.\n{gru_med:.3f}",
+        xy=(4 - w, gru_med),
+        xytext=(2.55, 0.93),
+        fontsize=6.5,
+        color=MUTED,
+        arrowprops=dict(arrowstyle="->", lw=0.7, color=MUTED),
+    )
 
     ax2.set_xticks(xa)
-    ax2.set_xticklabels(archs)
-    ax2.set_ylim(0.25, 1.08)
-    ax2.set_ylabel("Score across 5 paired seeds (mean ± SD)")
-    ax2.set_title("(b) Encoder backbone inductive bias (SSA negatives)", loc="left", pad=8)
+    ax2.set_xticklabels(archs, fontsize=6.8)
+    ax2.set_ylim(0.10, 1.07)
+    ax2.set_yticks([0.2, 0.4, 0.6, 0.8, 1.0])
+    ax2.set_ylabel(r"Score (mean $\pm$ SD, 5 seeds)", fontsize=7.8)
+    ax2.tick_params(axis="y", labelsize=7.0)
+    ax2.set_title("(b) Encoder backbone comparison", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax2, grid_axis="y")
-    ax2.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=7.0)
+    ax2.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=1,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.6,
+        labelspacing=0.25,
+        handlelength=1.4,
+        handletextpad=0.4,
+        borderpad=0.3,
+    )
 
     _save_fig(fig, "fig05_lofo_and_encoder_generalization")
 
@@ -419,7 +618,24 @@ def build_fig06_noise_frozen_vs_recalibrated() -> None:
     sig_db = np.array([x["sigma_db"] for x in levels], dtype=np.float64)
     keys = [x["key"] for x in levels]
 
-    fig, axes = plt.subplots(2, 2, figsize=(11.4, 7.6), constrained_layout=True)
+    fig, axes = plt.subplots(2, 2, figsize=(6.3, 5.05))
+    fig.subplots_adjust(left=0.10, right=0.985, top=0.935, bottom=0.185, hspace=0.95, wspace=0.30)
+
+    leg_kw = dict(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.30),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.5,
+        labelspacing=0.22,
+        handlelength=1.3,
+        handletextpad=0.35,
+        columnspacing=0.7,
+        borderpad=0.25,
+    )
 
     # Panel (a): PCA rank cliff
     ax = axes[0, 0]
@@ -429,98 +645,126 @@ def build_fig06_noise_frozen_vs_recalibrated() -> None:
     f1_n_cleanfit = [float(r["fra015_cleanfit_matched_p975_f1"]) for r in sweep_rows]
     f1_n_refit = [float(r["fra015_noisyfit_p975_f1"]) for r in sweep_rows]
 
-    ax.axvspan(2, 5.2, color="#FDEBD0", alpha=0.55, label=r"Zero-label 90–99.5% var. ($d \leq 5$)")
-    ax.plot(ranks, f1_clean, "-o", color=TEAL, markersize=4.5, lw=1.8, label="PCA clean-fit (clean test)")
-    ax.plot(ranks, f1_n_refit, "--s", color=OCHRE, markersize=4.2, lw=1.6, label="PCA noisy-refit (0.15 dB recal.)")
-    ax.plot(ranks, f1_n_cleanfit, "-.^", color=CRIMSON, markersize=4.5, lw=1.6, label="PCA clean-fit (0.15 dB recal.)")
+    ax.axvspan(2, 5.2, color="#FDEBD0", alpha=0.55, label=rf"90{CM_EN_DASH}99.5% var. ($d \leq 5$)")
+    ax.plot(ranks, f1_clean, "-o", color=TEAL, markersize=3.4, lw=1.5, label="PCA clean-fit (clean test)")
+    ax.plot(ranks, f1_n_refit, "--s", color=OCHRE, markersize=3.2, lw=1.4, label="PCA noisy-refit (recal.)")
+    ax.plot(ranks, f1_n_cleanfit, "-.^", color=CRIMSON, markersize=3.4, lw=1.4, label="PCA clean-fit (recal.)")
     tf_c = ns["frozen"]["carla_transformer_ssa"][keys[0]]["zero_p975_f1"]["mean"]
     tf_n015_f = ns["frozen"]["carla_transformer_ssa"]["0.15dB_0.75deg"]["zero_p975_f1"]["mean"]
-    ax.axhline(tf_c, color=NAVY, lw=1.8, label=f"SSA-Transformer clean ({tf_c:.3f})")
-    ax.axhline(tf_n015_f, color=NAVY, ls=":", lw=1.6, label=f"SSA-Transformer 0.15 dB frozen ({tf_n015_f:.3f})")
-    ax.annotate("99% var. (d=4)\nF1 = 0.749", xy=(4, 0.7493), xytext=(4.3, 0.56), fontsize=7.3, fontweight="bold", color=CRIMSON, arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.9))
+    ax.axhline(tf_c, color=NAVY, lw=1.5, label=f"Transformer clean ({tf_c:.3f})")
+    ax.axhline(tf_n015_f, color=NAVY, ls=":", lw=1.3, label=f"Transformer 0.15 dB frozen ({tf_n015_f:.3f})")
+    ax.annotate(
+        "99% var. (d=4)\nF1 = 0.749",
+        xy=(4, 0.7493),
+        xytext=(4.6, 0.56),
+        fontsize=6.7,
+        fontweight="bold",
+        color=CRIMSON,
+        arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.8),
+    )
     ax.set_xlim(1.6, 20.5)
     ax.set_ylim(0.30, 1.03)
-    ax.set_xlabel("Retained PCA rank $d$")
-    ax.set_ylabel(r"Zero-label $\mathrm{F1}_{0.975}$")
-    ax.set_title("(a) PCA subspace selection cliff (zero-label vs. oracle)", loc="left", pad=7)
+    ax.set_xlabel("Retained PCA rank $d$", fontsize=7.6)
+    ax.set_ylabel(r"Zero-label $\mathrm{F1}_{0.975}$", fontsize=7.6)
+    ax.tick_params(labelsize=6.9)
+    ax.set_title("(a) PCA rank selection cliff\n(zero-label vs. oracle)", loc="left", fontsize=7.7, pad=4)
     _style_ax(ax)
-    ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.7)
+    ax.legend(**leg_kw)
 
     # Panel (b): Frozen-calibration False-Positive Collapse (FP / 100)
     ax = axes[0, 1]
     tf_fp_m = np.array([ns["frozen"]["carla_transformer_ssa"][k]["fp_p975"]["mean"] for k in keys])
     tf_fp_s = np.array([ns["frozen"]["carla_transformer_ssa"][k]["fp_p975"]["sample_std"] for k in keys])
-    ax.plot(sig_db, tf_fp_m, "-o", color=NAVY, lw=2.3, markersize=5.0, label="SSA-Transformer (frozen bank & thr.)")
+    ax.plot(sig_db, tf_fp_m, "-o", color=NAVY, lw=1.9, markersize=3.8, label="Transformer (frozen bank)")
     ax.fill_between(sig_db, np.clip(tf_fp_m - tf_fp_s, 0, 100), np.clip(tf_fp_m + tf_fp_s, 0, 100), color=NAVY, alpha=0.16)
 
     frozen_series = [
-        ("ssa_residual_uniform", "SSA residual (uniform L2)", CRIMSON, "-s", 1.9),
-        ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)", PURPLE, "-.D", 1.7),
-        ("pca_d8_retro", "PCA (retrospective d=8)", TEAL, "--^", 1.7),
-        ("mahalanobis_lw", "Ledoit-Wolf Mahalanobis", OCHRE, ":v", 1.7),
-        ("pca_var99", "PCA (99% var., d=4)", SLATE, "--x", 1.5),
+        ("ssa_residual_uniform", r"SSA residual (uniform $L_2$)", CRIMSON, "-s", 1.6),
+        ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)", PURPLE, "-.D", 1.4),
+        ("pca_d8_retro", "PCA ($d=8$ retro.)", TEAL, "--^", 1.4),
+        ("mahalanobis_lw", "Ledoit-Wolf Mahalanobis", OCHRE, ":v", 1.4),
+        ("pca_var99", "PCA (99% var., $d=4$)", SLATE, "--x", 1.2),
     ]
     for dk, lbl, col, fmt, lw in frozen_series:
         vals = [ns["frozen"][dk][k]["fp_p975"] for k in keys]
-        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=4.5, label=lbl)
+        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=3.4, label=lbl)
 
-    ax.axvline(0.15, color=MUTED, ls=":", lw=1.0)
-    ax.annotate("100% FP collapse\n(SSA-unif, PCA-8, LW)", xy=(0.10, 99), xytext=(0.17, 81), fontsize=7.0, fontweight="bold", color=CRIMSON, arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.9))
+    ax.axvline(0.15, color=MUTED, ls=":", lw=0.9)
+    ax.annotate(
+        "100/100 FP at 0.15 dB\n(SSA-unif, PCA-8, LW)",
+        xy=(0.15, 100.0),
+        xytext=(0.20, 80.0),
+        fontsize=6.6,
+        fontweight="bold",
+        color=CRIMSON,
+        arrowprops=dict(arrowstyle="->", color=CRIMSON, lw=0.8),
+    )
     ax.set_ylim(-3, 108)
-    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)")
-    ax.set_ylabel("Frozen-threshold False Positives / 100")
-    ax.set_title("(b) Frozen-calibration false-alarm collapse under noise", loc="left", pad=7)
+    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)", fontsize=7.4)
+    ax.set_ylabel("Frozen-threshold FP / 100", fontsize=7.6)
+    ax.tick_params(labelsize=6.9)
+    ax.set_title("(b) Frozen-calibration false alarms", loc="left", fontsize=7.7, pad=4)
     _style_ax(ax)
-    ax.legend(loc="center left", bbox_to_anchor=(0.17, 0.56), frameon=True, facecolor="white", framealpha=0.95, fontsize=6.6)
+    ax.legend(**leg_kw)
 
     # Panel (c): Recalibrated F1 across 7 jitter levels
     ax = axes[1, 0]
     tf_r_m = np.array([ns["recalibrated"]["carla_transformer_ssa"][k]["zero_p975_f1"]["mean"] for k in keys])
     tf_r_s = np.array([ns["recalibrated"]["carla_transformer_ssa"][k]["zero_p975_f1"]["sample_std"] for k in keys])
-    ax.plot(sig_db, tf_r_m, "-o", color=NAVY, lw=2.3, markersize=5.0, label="SSA-Transformer (recal., 10 seeds)")
+    ax.plot(sig_db, tf_r_m, "-o", color=NAVY, lw=1.9, markersize=3.8, label="Transformer (recal., 10 seeds)")
     ax.fill_between(sig_db, tf_r_m - tf_r_s, tf_r_m + tf_r_s, color=NAVY, alpha=0.16)
 
     recal_series = [
-        ("recalibrated", "ssa_residual_uniform", "SSA residual (uniform L2)", CRIMSON, "-s", 1.9),
-        ("recalibrated", "ssa_residual_healthy_rms", "SSA residual (healthy RMS)", PURPLE, "-.D", 1.7),
-        ("noisy_refit_recalibrated", "pca_d8_noisyrefit", "PCA (d=8, noisy refit)", "#4A7CA5", "--s", 1.6),
-        ("recalibrated", "pca_d8_retro", "PCA (d=8, clean fit)", TEAL, "-.^", 1.6),
-        ("recalibrated", "mahalanobis_lw", "Ledoit-Wolf Mahalanobis", OCHRE, ":v", 1.7),
-        ("recalibrated", "raw_knn5", "Raw k-NN (k=5)", SLATE, ":o", 1.4),
+        ("recalibrated", "ssa_residual_uniform", r"SSA residual (uniform $L_2$)", CRIMSON, "-s", 1.6),
+        ("recalibrated", "ssa_residual_healthy_rms", "SSA residual (healthy RMS)", PURPLE, "-.D", 1.4),
+        ("noisy_refit_recalibrated", "pca_d8_noisyrefit", "PCA ($d=8$, noisy refit)", "#4A7CA5", "--s", 1.3),
+        ("recalibrated", "pca_d8_retro", "PCA ($d=8$, clean fit)", TEAL, "-.^", 1.3),
+        ("recalibrated", "mahalanobis_lw", "Ledoit-Wolf Mahalanobis", OCHRE, ":v", 1.4),
+        ("recalibrated", "raw_knn5", "Raw $k$-NN ($k=5$)", SLATE, ":o", 1.2),
     ]
     for grp, dk, lbl, col, fmt, lw in recal_series:
         vals = [ns[grp][dk][k]["zero_p975_f1"] for k in keys]
-        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=4.3, label=lbl)
+        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=3.3, label=lbl)
 
-    ax.axvline(0.15, color=MUTED, ls=":", lw=1.0)
-    ax.text(0.16, 0.96, "0.15 dB / 0.75°", fontsize=7.2, color=MUTED)
+    ax.axvline(0.15, color=MUTED, ls=":", lw=0.9)
+    ax.text(0.165, 0.955, r"0.15 dB / $0.75^\circ$", fontsize=6.5, color=MUTED)
     ax.set_ylim(0.38, 1.02)
-    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)")
-    ax.set_ylabel(r"Recalibrated $\mathrm{F1}_{0.975}$")
-    ax.set_title("(c) Recalibrated F1 with matched noisy healthy calibration", loc="left", pad=7)
+    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)", fontsize=7.4)
+    ax.set_ylabel(r"Recalibrated $\mathrm{F1}_{0.975}$", fontsize=7.6)
+    ax.tick_params(labelsize=6.9)
+    ax.set_title("(c) Recalibrated F1\n(matched noisy calibration)", loc="left", fontsize=7.7, pad=4)
     _style_ax(ax)
-    ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.7)
+    ax.legend(**leg_kw)
 
     # Panel (d): Threshold-free AP at 5% prevalence across 7 jitter levels
     ax = axes[1, 1]
     tf_ap_m = np.array([ns["frozen"]["carla_transformer_ssa"][k]["auc_pr_pi05"]["mean"] for k in keys])
     tf_ap_s = np.array([ns["frozen"]["carla_transformer_ssa"][k]["auc_pr_pi05"]["sample_std"] for k in keys])
-    ax.plot(sig_db, tf_ap_m, "-o", color=NAVY, lw=2.3, markersize=5.0, label="SSA-Transformer (frozen bank, 10 seeds)")
+    ax.plot(sig_db, tf_ap_m, "-o", color=NAVY, lw=1.9, markersize=3.8, label="Transformer (frozen bank)")
     ax.fill_between(sig_db, tf_ap_m - tf_ap_s, tf_ap_m + tf_ap_s, color=NAVY, alpha=0.16)
 
     for grp, dk, lbl, col, fmt, lw in recal_series:
         src_grp = "frozen" if grp == "recalibrated" else grp
         vals = [ns[src_grp][dk][k]["auc_pr_pi05"] for k in keys]
-        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=4.3, label=lbl)
+        ax.plot(sig_db, vals, fmt, color=col, lw=lw, markersize=3.3, label=lbl)
 
-    ax.axvline(0.15, color=MUTED, ls=":", lw=1.0)
-    ax.annotate("+20.1 pp AP over\nSSA residual @ 0.15 dB", xy=(0.15, 0.9009), xytext=(0.24, 0.91), fontsize=7.1, fontweight="bold", color=NAVY, arrowprops=dict(arrowstyle="->", color=NAVY, lw=0.9))
+    ax.axvline(0.15, color=MUTED, ls=":", lw=0.9)
+    ax.annotate(
+        "+20.1 pp AP over\nSSA residual @ 0.15 dB",
+        xy=(0.15, 0.9009),
+        xytext=(0.24, 0.91),
+        fontsize=6.6,
+        fontweight="bold",
+        color=NAVY,
+        arrowprops=dict(arrowstyle="->", color=NAVY, lw=0.8),
+    )
     ax.set_ylim(0.25, 1.02)
-    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)")
-    ax.set_ylabel(r"Threshold-free $\mathrm{AP}_{0.05}$ ($\pi = 5\%$)")
-    ax.set_title(r"(d) Threshold-free ranking quality ($\mathrm{AP}_{0.05}$) under noise", loc="left", pad=7)
+    ax.set_xlabel(r"FRA jitter $\sigma_{\mathrm{mag}}$ [dB] ($\sigma_\phi = 5\sigma_{\mathrm{mag}}$ deg)", fontsize=7.4)
+    ax.set_ylabel(r"Threshold-free $\mathrm{AP}_{0.05}$ ($\pi = 5\%$)", fontsize=7.6)
+    ax.tick_params(labelsize=6.9)
+    ax.set_title(r"(d) Threshold-free $\mathrm{AP}_{0.05}$ under noise", loc="left", fontsize=7.7, pad=4)
     _style_ax(ax)
-    ax.legend(loc="lower left", frameon=True, facecolor="white", framealpha=0.92, fontsize=6.7)
+    ax.legend(**leg_kw)
 
     _save_fig(fig, "fig06_noise_frozen_vs_recalibrated")
 
@@ -536,7 +780,13 @@ def build_fig07_independent_and_holdout() -> None:
         return
     ho = _load_json("unseen_load_holdout.json")
 
-    fig, axes = plt.subplots(1, 2, figsize=(11.4, 4.35), gridspec_kw={"width_ratios": [1.12, 1.0]}, constrained_layout=True)
+    fig, axes = plt.subplots(
+        1,
+        2,
+        figsize=(6.3, 3.75),
+        gridspec_kw={"width_ratios": [1.12, 1.0]},
+    )
+    fig.subplots_adjust(left=0.085, right=0.985, top=0.855, bottom=0.37, wspace=0.30)
 
     # Panel (a): Independent cohort per-mode recall (Guard-Band vs In-Band, noisy 0.15 dB recalibrated)
     ax = axes[0]
@@ -553,39 +803,54 @@ def build_fig07_independent_and_holdout() -> None:
     lw_in_n = [ind["noisy015_recalibrated"]["mahalanobis_lw"]["inband_inrange"]["per_mode"][m]["recall_frozen"] * 100 for m in modes]
     tf_gb_c = [ind["clean_frozen"]["carla_transformer_ssa"]["intermediate_guardband"]["per_mode"][m]["recall_frozen"]["mean"] * 100 for m in modes]
 
-    ax.bar(x - 1.5 * bw, tf_in_c, bw, color=NAVY, edgecolor=INK, lw=0.5, label="SSA-Transformer (in-band, clean)")
-    ax.bar(x - 0.5 * bw, tf_in_n, bw, color=NAVY_LIGHT, edgecolor=NAVY, lw=0.6, hatch="///", label="SSA-Transformer (in-band, 0.15 dB)")
-    ax.bar(x + 0.5 * bw, ssa_in_c, bw, color=CRIMSON, alpha=0.88, edgecolor=INK, lw=0.5, label="SSA residual unif. (in-band, clean)")
-    ax.bar(x + 1.5 * bw, ssa_in_n, bw, color="#E8A5A5", edgecolor=CRIMSON, lw=0.6, hatch="///", label="SSA residual unif. (in-band, 0.15 dB)")
-    ax.plot(x, lw_in_n, "o--", color=OCHRE, lw=1.4, markersize=4.8, label="Ledoit-Wolf (in-band, 0.15 dB)")
-    ax.plot(x, tf_gb_c, "s:", color=TEAL, lw=1.4, markersize=4.8, label="SSA-Transformer (guard-band, clean)")
+    ax.bar(x - 1.5 * bw, tf_in_c, bw, color=NAVY, edgecolor=INK, lw=0.45, label="Transformer, clean")
+    ax.bar(x - 0.5 * bw, tf_in_n, bw, color=NAVY_LIGHT, edgecolor=NAVY, lw=0.55, hatch="///", label="Transformer, 0.15 dB")
+    ax.bar(x + 0.5 * bw, ssa_in_c, bw, color=CRIMSON, alpha=0.88, edgecolor=INK, lw=0.45, label="SSA residual, clean")
+    ax.bar(x + 1.5 * bw, ssa_in_n, bw, color="#E8A5A5", edgecolor=CRIMSON, lw=0.55, hatch="///", label="SSA residual, 0.15 dB")
+    ax.plot(x, lw_in_n, "o--", color=OCHRE, lw=1.3, markersize=3.8, label="Ledoit-Wolf, 0.15 dB")
+    ax.plot(x, tf_gb_c, "s:", color=TEAL, lw=1.3, markersize=3.8, label="Transformer, guard-band")
 
     ax.set_xticks(x)
-    ax.set_xticklabels([f"{l}\n(n=15)" for l in mlbls])
+    ax.set_xticklabels([f"{l}\n(n=15)" for l in mlbls], fontsize=6.8)
     ax.set_ylim(0, 130)
     ax.set_yticks([0, 20, 40, 60, 80, 100])
-    ax.set_ylabel("Frozen-detector recall [%]")
-    ax.set_title("(a) Independent PSIM cohort (in-band & guard-band)", loc="left", pad=8)
+    ax.set_ylabel("Recall [%]", fontsize=7.8)
+    ax.tick_params(axis="y", labelsize=7.0)
+    ax.set_title("(a) Independent PSIM cohort", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax, grid_axis="y")
-    ax.legend(loc="upper center", frameon=True, facecolor="white", framealpha=0.95, fontsize=6.4, ncol=2)
+    ax.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.3,
+        labelspacing=0.25,
+        handlelength=1.4,
+        handletextpad=0.4,
+        columnspacing=0.7,
+        borderpad=0.28,
+    )
 
     # Panel (b): Unseen-Load Holdout Retraining (Extrapolation & Interpolation, clean & 0.15 dB noisy)
     ax2 = axes[1]
     groups = [
-        ("extrapolation_2p5_6p5", "unseen_clean", "Extrap.\n(clean)"),
-        ("extrapolation_2p5_6p5", "unseen_noisy015_recalibrated", "Extrap.\n(0.15 dB)"),
-        ("interpolation_excl_3p5_5p5", "unseen_clean", "Interp.\n(clean)"),
-        ("interpolation_excl_3p5_5p5", "unseen_noisy015_recalibrated", "Interp.\n(0.15 dB)"),
+        ("extrapolation_2p5_6p5", "unseen_clean", "Extrap.\nclean"),
+        ("extrapolation_2p5_6p5", "unseen_noisy015_recalibrated", "Extrap.\n0.15 dB"),
+        ("interpolation_excl_3p5_5p5", "unseen_clean", "Interp.\nclean"),
+        ("interpolation_excl_3p5_5p5", "unseen_noisy015_recalibrated", "Interp.\n0.15 dB"),
     ]
     xg = np.arange(len(groups))
     w = 0.16
 
     det_specs = [
-        ("carla_transformer_ssa", "SSA-Transformer (5 seeds)", NAVY),
-        ("carla_transformer_heuristic", "Heuristic negatives (5 seeds)", RUST),
-        ("mahalanobis_lw", "Ledoit-Wolf Mahalanobis", OCHRE),
-        ("ssa_residual_restricted_R", "SSA residual (train R bounds)", CRIMSON),
-        ("ssa_residual_wide_R", "SSA residual (wide R bounds)", TEAL),
+        ("carla_transformer_ssa", "Transformer", NAVY),
+        ("carla_transformer_heuristic", "Heuristic negatives", RUST),
+        ("mahalanobis_lw", "Ledoit-Wolf", OCHRE),
+        ("ssa_residual_restricted_R", "SSA residual, train-$R$", CRIMSON),
+        ("ssa_residual_wide_R", "SSA residual, wide-$R$", TEAL),
     ]
     offsets = np.linspace(-2 * w, 2 * w, len(det_specs))
     for (dk, lbl, col), off in zip(det_specs, offsets):
@@ -604,24 +869,64 @@ def build_fig07_independent_and_holdout() -> None:
             vals,
             w,
             yerr=errs if any(e > 0 for e in errs) else None,
-            capsize=2.2,
+            capsize=1.8,
             color=col,
             alpha=0.90,
             edgecolor=INK,
-            lw=0.5,
+            lw=0.45,
             label=lbl,
         )
 
     ax2.set_xticks(xg)
-    ax2.set_xticklabels([g[2] for g in groups])
+    ax2.set_xticklabels([g[2] for g in groups], fontsize=6.8)
     ax2.set_ylim(0.0, 1.26)
     ax2.set_yticks([0.0, 0.2, 0.4, 0.6, 0.8, 1.0])
-    ax2.set_ylabel(r"Unseen-load $\mathrm{AP}_{0.05}$ ($\pi = 5\%$)")
-    ax2.set_title("(b) Strict unseen-load holdout retraining", loc="left", pad=8)
+    ax2.set_ylabel(r"Unseen-load $\mathrm{AP}_{0.05}$", fontsize=7.8)
+    ax2.tick_params(axis="y", labelsize=7.0)
+    ax2.set_title("(b) Strict unseen-load holdout", loc="left", fontsize=7.9, pad=4)
     _style_ax(ax2, grid_axis="y")
-    ax2.legend(loc="upper center", frameon=True, facecolor="white", framealpha=0.95, fontsize=6.4, ncol=2)
+    ax2.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.18),
+        ncol=2,
+        frameon=True,
+        facecolor="white",
+        framealpha=0.95,
+        edgecolor="#D0D4D8",
+        fontsize=6.3,
+        labelspacing=0.25,
+        handlelength=1.4,
+        handletextpad=0.4,
+        columnspacing=0.7,
+        borderpad=0.28,
+    )
 
     _save_fig(fig, "fig07_independent_cohort_and_unseen_loads")
+
+
+# =============================================================================
+# FIGURE 8: Mechanistic attribution (attention and input-Jacobian saliency)
+# =============================================================================
+def build_fig08_mechanistic_attribution() -> None:
+    audit_path = RESULTS_DIR / "transformer_attention_audit.json"
+    if not audit_path.exists():
+        src_att_pdf = FIG_DIR / "fig09_attention_and_jacobian_saliency.pdf"
+        src_att_png = FIG_DIR / "fig09_attention_and_jacobian_saliency.png"
+        if src_att_pdf.exists():
+            shutil.copy(src_att_pdf, FIG_DIR / "fig08_mechanistic_attribution.pdf")
+        if src_att_png.exists():
+            shutil.copy(src_att_png, FIG_DIR / "fig08_mechanistic_attribution.png")
+        print("  [Skip fig08] transformer_attention_audit.json not available.")
+        return
+    attn_audit = _load_json("transformer_attention_audit.json")
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
+    from src.visualization.variable_load_figures import (
+        plot_fig09_attention_and_jacobian_saliency,
+    )
+
+    fig = plot_fig09_attention_and_jacobian_saliency(attn_audit)
+    _save_fig(fig, "fig08_mechanistic_attribution")
 
 
 # =============================================================================
@@ -655,27 +960,27 @@ def build_graphical_abstract() -> None:
     ax.add_patch(FancyBboxPatch((4.5, 13.5), 26.0, 8.2, boxstyle="round,pad=0.3", facecolor="white", edgecolor="#D5D8DC", lw=0.9))
     ax.text(17.5, 19.3, "8.5 dB healthy resonance swing", fontsize=8.1, fontweight="bold", color=CRIMSON, ha="center")
     ax.text(17.5, 15.6, r"Masks subtle $\mathrm{ESR}_C, \mathrm{ESR}_L, R_{\mathrm{ds},1}$" + "\ndegradation in input space", fontsize=7.5, color=INK, ha="center")
-    ax.text(17.5, 7.6, "Classical & heuristic baselines:\nRaw 5-NN: 3.6% / 4.8% ESR recall\nHeuristic CARLA: F1 = 0.687", fontsize=7.5, color=MUTED, ha="center")
+    ax.text(17.5, 7.6, "Classical and heuristic baselines:\nRaw 5-NN: 3.6% / 4.8% ESR recall\nHeuristic negatives: F1 = 0.687", fontsize=7.5, color=MUTED, ha="center")
 
     # Arrow 1 -> 2
     ax.add_patch(FancyArrowPatch((33.8, 19.5), (37.2, 19.5), arrowstyle="-|>", mutation_scale=15, lw=2.0, color=NAVY))
 
     # Column 2: Method
     card(38.0, 3.0, 34.0, 33.0, "2. Sensorless Nominal-Load SSA Ratios", NAVY)
-    ax.text(55.0, 29.2, "Exact parasitic-drop SSA model (0.095% PSIM err.)", fontsize=7.8, fontweight="bold", ha="center", color=INK)
+    ax.text(55.0, 29.2, "SSA model with conduction losses (0.095% median error)", fontsize=7.8, fontweight="bold", ha="center", color=INK)
     ax.add_patch(FancyBboxPatch((40.5, 20.5), 29.0, 6.4, boxstyle="round,pad=0.3", facecolor="white", edgecolor=NAVY, lw=1.0))
-    ax.text(55.0, 24.4, r"$H_i^-(j\omega) = H_i(j\omega)\cdot \frac{G_{vd}(j\omega; \boldsymbol{\alpha}\odot\boldsymbol{\theta}^{(0)}, 4\,\Omega)}{G_{vd}(j\omega; \boldsymbol{\theta}^{(0)}, 4\,\Omega)}$",
+    ax.text(55.0, 23.7, r"$H_i^-(j\omega) = H_i(j\omega)\cdot \frac{G_{vd}(j\omega; \alpha \odot \theta^{(0)}, 4\,\Omega)}{G_{vd}(j\omega; \theta^{(0)}, 4\,\Omega)}$",
             fontsize=8.2, ha="center", va="center", color=NAVY)
-    ax.text(55.0, 17.5, "Directional alignment cos > 0.91 across 2–8 Ω\nZero fault samples · Zero online load sensors", fontsize=7.5, ha="center", color=MUTED)
+    ax.text(55.0, 17.5, "Ratio evaluated at the nominal 4 $\\Omega$ load\nNo fault samples; no load measurement", fontsize=7.5, ha="center", color=MUTED)
     ax.add_patch(FancyBboxPatch((39.8, 6.2), 30.4, 8.2, boxstyle="round,pad=0.3", facecolor="#EBF3F9", edgecolor=NAVY, lw=0.9))
-    ax.text(55.0, 12.0, "Contrastive Self-Attention (CARLA-Transformer)", fontsize=7.2, fontweight="bold", color=NAVY, ha="center")
-    ax.text(55.0, 8.2, "All-to-all spectral reference + resonance notch\nZero-label 5-NN scoring, 97.5th-percentile threshold", fontsize=7.2, color=INK, ha="center")
+    ax.text(55.0, 12.0, "Contrastive Self-Attention (SSA-ratio Transformer)", fontsize=7.2, fontweight="bold", color=NAVY, ha="center")
+    ax.text(55.0, 8.2, "Contrastive + reconstruction training on healthy sweeps\nZero-label 5-NN scoring, 97.5th-percentile threshold", fontsize=7.2, color=INK, ha="center")
 
     # Arrow 2 -> 3
     ax.add_patch(FancyArrowPatch((72.8, 19.5), (76.2, 19.5), arrowstyle="-|>", mutation_scale=15, lw=2.0, color=TEAL))
 
     # Column 3: Evidence
-    card(77.0, 3.0, 31.0, 33.0, "3. Key Empirical Gains (PSIM 2026)", TEAL)
+    card(77.0, 3.0, 31.0, 33.0, "3. Key Results (PSIM simulations)", TEAL)
     tf_f1 = abl["regimes"]["tf_physics_ssa_fixed_load"]["zero_p975_f1"]["mean"]
     heur_f1 = abl["regimes"]["tf_heuristic"]["zero_p975_f1"]["mean"]
     tf_ap_n = ns["frozen"]["carla_transformer_ssa"]["0.15dB_0.75deg"]["auc_pr_pi05"]["mean"]
@@ -683,11 +988,20 @@ def build_graphical_abstract() -> None:
     lw_ap_n = ns["frozen"]["mahalanobis_lw"]["0.15dB_0.75deg"]["auc_pr_pi05"]
     tf_fp_n = ns["frozen"]["carla_transformer_ssa"]["0.15dB_0.75deg"]["fp_p975"]["mean"]
 
+    ind = _load_json("independent_cohort_eval.json")
+    tf_rec = ind["clean_frozen"]["carla_transformer_ssa"]["inband_inrange"]["recall_frozen"]["mean"] * 100.0
+    tf_fpr = ind["clean_frozen"]["carla_transformer_ssa"]["inband_inrange"]["fpr_frozen"]["mean"] * 100.0
     bullets = [
         (f"F1 = {tf_f1:.3f} vs. {heur_f1:.3f} (heuristic)", "+0.255 F1 across 10/10 paired seeds (p = 0.00195)", NAVY),
-        (r"89.6% $\mathrm{ESR}_C$ & 92.4% $\mathrm{ESR}_L$ recall", "vs. 71.4% / 66.7% Ledoit-Wolf (0 fault labels)", TEAL),
-        (f"0.15 dB Noise: AP = {tf_ap_n:.3f}", f"vs. SSA-res ({ssa_ap_n:.3f}) & LW ({lw_ap_n:.3f});\nFrozen FP: {tf_fp_n:.1f}/100 vs. 100/100 collapse", CRIMSON),
-        ("LOFO & Unseen-Load Validated", "Zero-shot mode transfer & independent PSIM test", OCHRE),
+        (r"89.6% $\mathrm{ESR}_C$ & 92.4% $\mathrm{ESR}_L$ recall", f"vs. 71.4% / 66.7% Ledoit{CM_EN_DASH}Wolf (0 fault labels)", TEAL),
+        (
+            rf"0.15 dB noise (frozen thresholds): $\mathrm{{AP}}_{{0.05}}$ = {tf_ap_n:.3f}",
+            f"vs. uniform SSA fit ({ssa_ap_n:.3f}) & Ledoit{CM_EN_DASH}Wolf ({lw_ap_n:.3f});\n"
+            f"Frozen FP: {tf_fp_n:.1f}/100 vs. 100/100 for\n"
+            f"uniform SSA fit, PCA rank 8 and Ledoit{CM_EN_DASH}Wolf",
+            CRIMSON,
+        ),
+        ("Independent PSIM cohort", f"{tf_rec:.1f}% in-band recall; {tf_fpr:.1f}% healthy false alarms", OCHRE),
     ]
     y_cur = 29.8
     for head, sub, col in bullets:
@@ -702,15 +1016,16 @@ def build_graphical_abstract() -> None:
 # =============================================================================
 # LATEX TABLES (elsarticle booktabs, zero manual transcription)
 # =============================================================================
-def _write_tex(filename: str, content: str) -> None:
+def _write_tex(filename: str, content: str, *, resize: bool = True, keep_star: bool = False) -> None:
     TAB_DIR.mkdir(parents=True, exist_ok=True)
-    # Single-column elsarticle hygiene: use table[!t] and resizebox{\textwidth}{!} around tabular
+    # Single-column elsarticle hygiene: never scale tables with resizebox.
+    # Table bodies are kept at >= 8 pt (scriptsize) or 9 pt (footnotesize) and
+    # width is controlled with compact headers and reduced \tabcolsep.
     cleaned = content.strip()
-    cleaned = cleaned.replace(r"\begin{table*}[!t]", r"\begin{table}[!t]")
-    cleaned = cleaned.replace(r"\end{table*}", r"\end{table}")
-    if r"\resizebox" not in cleaned:
-        cleaned = cleaned.replace(r"\begin{tabular}", r"\resizebox{\textwidth}{!}{%" + "\n" + r"\begin{tabular}", 1)
-        cleaned = cleaned.replace(r"\end{tabular}", r"\end{tabular}" + "\n}", 1)
+    if not keep_star:
+        cleaned = cleaned.replace(r"\begin{table*}[!t]", r"\begin{table}[!t]")
+        cleaned = cleaned.replace(r"\begin{table*}[!htb]", r"\begin{table}[!htb]")
+        cleaned = cleaned.replace(r"\end{table*}", r"\end{table}")
     (TAB_DIR / filename).write_text(cleaned + "\n", encoding="utf-8")
     print(f"  Wrote tables/{filename}")
 
@@ -727,14 +1042,36 @@ def build_all_tables() -> None:
     ho_path = RESULTS_DIR / "unseen_load_holdout.json"
     ho = _load_json("unseen_load_holdout.json") if ho_path.exists() else None
 
+    # Table 0: Datasets overview (p-column widths sum to \textwidth, no resizebox)
+    t0 = r"""
+\begin{table}[!htb]
+\centering
+\caption{Archived sweep datasets used in this study. Sweep counts follow the archived manifests.}
+\label{tab:datasets}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.15\textwidth-\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.09\textwidth-\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.43\textwidth-\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.31\textwidth-\tabcolsep\relax}@{}}
+\toprule
+Set & Sweeps & Design and load & Role \\
+\midrule
+Fixed-load reference & 4,723 & Fixed $R_{\mathrm{out}}=4\,\Omega$ & Earlier architecture selection; descriptive context (Fig.~\ref{fig:fig02}c, Section~\ref{sec:6_2}). \\
+Variable-load benchmark & 800 & 500 healthy, 300 faulty; $2$--$8\,\Omega$ & Training, validation/calibration and main test. \\
+Matched-pair audit & 147 & 3 units at $2$, $4$ and $8\,\Omega$; 9 anchors, 135 single-component faults, 3 extra $C_{\mathrm{out}}=70\,\mu$F sweeps & Ratio error with load and other components held fixed. \\
+Independent cohort & 280 & 100 healthy, 75 guard-band and 75 in-band faults ($2$--$8\,\Omega$); 30 sweeps at $8$--$10\,\Omega$ & New units from the same simulator; severity and light-load extrapolation. \\
+\bottomrule
+\end{tabular}
+\end{table}
+"""
+    _write_tex("table00_datasets.tex", t0)
+
     # Table 1: Converter parameters (including guard-band evaluation intervals)
     t1 = r"""
-\begin{table*}[!t]
+\begin{table}[!htb]
 \centering
-\caption{Electrical parameters and prescribed sampling intervals for the switched synchronous buck converter benchmarks. Guard-band intervals are used only in the independent cohort and never during training.}
+\caption{Electrical parameters and prescribed sampling intervals for the switched synchronous buck converter benchmarks. ESR denotes equivalent series resistance, and $R_{\mathrm{ds},1}$ and $R_{\mathrm{ds},2}$ are the high- and low-side on-resistances. Guard-band values are used only for evaluation and never during training: the matched-pair audit uses their midpoints, and the independent cohort samples the intervals.}
 \label{tab:converter_parameters}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{llllll}
 \toprule
 Parameter & Symbol & Nominal & Healthy range & Guard-band test & Fault range \\
@@ -752,81 +1089,75 @@ Low-side on-resistance & $R_{\mathrm{ds},2}$ & $10\,\mathrm{m}\Omega$ & See Sec.
 Operating load & $R_{\mathrm{out}}$ & $4.0\,\Omega$ & $2.0\text{--}8.0\,\Omega$ & $2.0\text{--}8.0\,\Omega$ & $2.0\text{--}8.0\,\Omega$ ($8\text{--}10\,\Omega$ extrap.) \\
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 """
     _write_tex("table01_converter_parameters.tex", t1)
 
-    # Table 2: Complete variable-load benchmark on dataset_02 (with n, FP/100, SSA residual, latency)
+    # Table 2: Complete variable-load benchmark on dataset_02 (with n, FP/100, SSA residual)
     tf_abl = abl["regimes"]["tf_physics_ssa_fixed_load"]
     tf_rep = bench["detectors"]["carla_transformer_ssa"]
-    tf_lat = bench["latency_ms_per_sweep"].get("carla_transformer_ssa_compiled", {})
-    tf_lat_str = f"{tf_lat.get('gpu_batch_ms_per_sweep', 0.37):.2f} / {tf_lat.get('cpu_batch_ms_per_sweep', 9.07):.1f}"
 
     order_t2 = [
         ("ocsvm", "One-class SVM", "None"),
         ("raw_knn5", "Raw $k$-NN ($k=5$)", "None"),
         ("mahalanobis_ridge", "Mahalanobis (ridge)", "None"),
         ("isolation_forest", "Isolation forest", "None"),
-        ("pca_var99", "PCA (99\\% var., $d=4$)", "None"),
-        ("mahalanobis_lw", "Mahalanobis (Ledoit--Wolf)", "None"),
-        ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)", "None"),
-        ("ssa_residual_uniform", "SSA residual (uniform $L_2$)", "None"),
-        ("pca_d8_retro", "PCA (retrospective $d=8$)", "Rank"),
-        ("pca_d10_retro", "PCA (retrospective $d=10$)", "Rank"),
+        ("pca_var99", r"\shortstack[l]{PCA (99\% var.,\\ $d=4$)}", "None"),
+        ("mahalanobis_lw", r"\shortstack[l]{Mahalanobis\\ (Ledoit--Wolf)}", "None"),
+        ("ssa_residual_healthy_rms", r"\shortstack[l]{SSA residual\\ (healthy RMS)}", "None"),
+        ("ssa_residual_uniform", r"\shortstack[l]{SSA residual\\ (uniform $L_2$)}", "None"),
+        ("pca_d8_retro", r"\shortstack[l]{PCA (retrospective\\ $d=8$)}", "Rank"),
     ]
     rows_t2 = []
     for dk, name, lbl_use in order_t2:
         d = bench["detectors"][dk]
-        ms = bench["latency_ms_per_sweep"][dk]
-        ms_s = f"{ms:.3f}" if ms < 1.0 else f"{ms:.2f}"
         rows_t2.append(
             f"{name} & {lbl_use} & {d['zero_p975_f1']:.4f} & {d['auc_pr_pi05']:.4f} & {d['auc_roc']:.4f} & "
             f"{d['fp_p975']}/100 & {d['recall_cout_single']*100:.1f} & {d['recall_esrc_single']*100:.1f} & "
             f"{d['recall_lout_single']*100:.1f} & {d['recall_esrl_single']*100:.1f} & "
-            f"{d['recall_rds1_single']*100:.1f} & {d['recall_multi_fault']*100:.1f} & {ms_s} \\\\"
+            f"{d['recall_rds1_single']*100:.1f} & {d['recall_multi_fault']*100:.1f} \\\\"
         )
 
     # Canonical 10-seed SSA-ratio Transformer row (using canonical ablation summary + replay FP range)
     rows_t2.append(
-        f"\\textbf{{SSA-ratio Transformer (10 seeds)}} & None & "
-        f"$\\mathbf{{{tf_abl['zero_p975_f1']['mean']:.4f} \\pm {tf_abl['zero_p975_f1']['sample_std']:.4f}}}$ & "
-        f"$\\mathbf{{{tf_abl['auc_pr_pi05']['mean']:.4f} \\pm {tf_abl['auc_pr_pi05']['sample_std']:.4f}}}$ & "
-        f"${tf_abl['auc_roc']['mean']:.4f} \\pm {tf_abl['auc_roc']['sample_std']:.4f}$ & "
+        r"\shortstack[l]{\textbf{SSA-ratio Transformer}\\ \textbf{(10 seeds)}} & None & "
+        f"\\shortstack{{$\\mathbf{{{tf_abl['zero_p975_f1']['mean']:.4f}}}$\\\\$\\pm\\mathbf{{{tf_abl['zero_p975_f1']['sample_std']:.4f}}}$}} & "
+        f"\\shortstack{{$\\mathbf{{{tf_abl['auc_pr_pi05']['mean']:.4f}}}$\\\\$\\pm\\mathbf{{{tf_abl['auc_pr_pi05']['sample_std']:.4f}}}$}} & "
+        f"\\shortstack{{${tf_abl['auc_roc']['mean']:.4f}$\\\\$\\pm {tf_abl['auc_roc']['sample_std']:.4f}$}} & "
         f"{tf_rep['fp_p975']['mean']:.1f} ({tf_rep['fp_p975_min']}--{tf_rep['fp_p975_max']}) & "
         f"{tf_abl['recall_cout_single']['mean']*100:.1f} & {tf_abl['recall_esrc_single']['mean']*100:.1f} & "
         f"{tf_abl['recall_lout_single']['mean']*100:.1f} & {tf_abl['recall_esrl_single']['mean']*100:.1f} & "
-        f"{tf_abl['recall_rds1_single']['mean']*100:.1f} & {tf_abl['recall_multi_fault']['mean']*100:.1f} & {tf_lat_str}$^\\dagger$ \\\\"
+        f"{tf_abl['recall_rds1_single']['mean']*100:.1f} & {tf_abl['recall_multi_fault']['mean']*100:.1f} \\\\"
     )
     sup = bench["detectors"]["supervised_gbm"]
     rows_t2.append(r"\midrule")
     rows_t2.append(
-        f"Supervised gradient boosting & Train (90) & {sup['zero_p975_f1']:.4f} & {sup['auc_pr_pi05']:.4f} & "
+        rf"\shortstack[l]{{\textit{{Supervised gradient}}\\ \textit{{boosting}}}} & Train (90) & {sup['zero_p975_f1']:.4f} & {sup['auc_pr_pi05']:.4f} & "
         f"{sup['auc_roc']:.4f} & {sup['fp_p975']}/100 & {sup['recall_cout_single']*100:.1f} & "
         f"{sup['recall_esrc_single']*100:.1f} & {sup['recall_lout_single']*100:.1f} & "
         f"{sup['recall_esrl_single']*100:.1f} & {sup['recall_rds1_single']*100:.1f} & "
-        f"{sup['recall_multi_fault']*100:.1f} & {bench['latency_ms_per_sweep']['supervised_gbm']:.3f} \\\\"
+        f"{sup['recall_multi_fault']*100:.1f} \\\\"
     )
 
     t2 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!htb]
 \centering
-\caption{Clean benchmark on the variable-load test split ($100$ healthy and $210$ faulty sweeps: $113$ isolated and $97$ compound faults). All one-class detectors are thresholded at the 97.5th percentile of healthy validation scores. SSA residuals fit the healthy plant family of Eq.~\eqref{eq:gvd_exact} with unknown load $R \in [2, 8]\,\Omega$. Per-mode columns give isolated-fault recall (\%) with test group sizes.}
+\caption{Clean benchmark on the variable-load test split ($100$ healthy and $210$ faulty sweeps: $113$ isolated and $97$ compound faults). All one-class detectors are thresholded at the 97.5th percentile of healthy validation scores. SSA residuals fit the healthy plant family of Eq.~\eqref{eq:gvd_exact} with unknown load $R \in [2, 8]\,\Omega$. Per-mode columns give isolated-fault recall (\%) with test group sizes; Comp.\ denotes compound faults. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, ROC-AUC the area under the receiver operating characteristic curve, FP false positives per $100$ healthy sweeps, SD standard deviation, SSA the state-space-averaged model, RMS root mean square, PCA principal component analysis, SVM support vector machine, and $k$-NN $k$-nearest neighbors.}
 \label{tab:variable_load_benchmark}
 \scriptsize
-\setlength{\tabcolsep}{3.2pt}
-\begin{tabular}{@{}llcccccccccccc@{}}
+\setlength{\tabcolsep}{2.0pt}
+\begin{tabular}{@{}llcccccccccc@{}}
 \toprule
- & Fault & & & ROC & FP & $C_{\mathrm{out}}$ & $\mathrm{ESR}_C$ & $L_{\mathrm{out}}$ & $\mathrm{ESR}_L$ & $R_{\mathrm{ds},1}$ & Comp. & Time \\
-Detector & labels & $\Fmain$ & $\AP$ & AUC & ($n{=}100$) & ($n{=}23$) & ($n{=}28$) & ($n{=}22$) & ($n{=}21$) & ($n{=}19$) & ($n{=}97$) & [ms] \\
+\shortstack[l]{Detector} & \shortstack{Fault\\labels} & $\Fmain$ & $\AP$ & ROC-AUC & \shortstack{FP\\($n{=}100$)} & \shortstack{$C_{\mathrm{out}}$\\ ($n{=}23$)} & \shortstack{$\mathrm{ESR}_C$\\ ($n{=}28$)} & \shortstack{$L_{\mathrm{out}}$\\ ($n{=}22$)} & \shortstack{$\mathrm{ESR}_L$\\ ($n{=}21$)} & \shortstack{$R_{\mathrm{ds},1}$\\ ($n{=}19$)} & \shortstack{Comp.\\ ($n{=}97$)} \\
 \midrule
 """
         + "\n".join(rows_t2)
         + r"""
 \bottomrule
 \end{tabular}
-\par\smallskip\parbox{\textwidth}{\scriptsize Transformer metrics are mean $\pm$ SD across ten random seeds on the held-out split; FP reports mean (min--max) across seeds. $^\dagger$Batched compiled-graph inference time per sweep (GPU / CPU; streaming batch-1 is $13.5\,\mathrm{ms}$ GPU / $24.1\,\mathrm{ms}$ CPU). Supervised gradient boosting uses its $0.5$ probability threshold.}
-\end{table*}
+\par\smallskip\parbox{\textwidth}{\scriptsize Transformer metrics are mean $\pm$ SD across ten paired seeds on the held-out split (zero-label ablation run); FP reports mean (min--max) across seeds. A separate clean replay of the same seeds in the noise study gives $\Fmain = 0.9407$ (Table~\ref{tab:fra_noise_sweep}), and the scorer controls give $0.9415$ (Table~\ref{tab:representation_vs_scorer}). Supervised gradient boosting uses its $0.5$ probability threshold.}
+\end{table}
 """
     )
     _write_tex("table02_variable_load_benchmark.tex", t2)
@@ -834,10 +1165,10 @@ Detector & labels & $\Fmain$ & $\AP$ & AUC & ($n{=}100$) & ($n{=}23$) & ($n{=}28
     # Table 3: 10-seed paired ablation
     abl_rows = []
     for rkey, rlbl in [
-        ("tf_recon_only_mse", "Reconstruction error (MSE)"),
-        ("tf_recon_only_latent", "Reconstruction latent 5-NN"),
-        ("tf_heuristic", "Contrastive, heuristic negatives"),
-        ("tf_physics_ssa_fixed_load", r"\textbf{Contrastive, SSA-ratio negatives}"),
+        ("tf_recon_only_mse", r"\shortstack[l]{Reconstruction error\\ (MSE)}"),
+        ("tf_recon_only_latent", r"\shortstack[l]{Reconstruction latent\\ 5-NN}"),
+        ("tf_heuristic", r"\shortstack[l]{Contrastive,\\ heuristic negatives}"),
+        ("tf_physics_ssa_fixed_load", r"\shortstack[l]{\textbf{Contrastive,}\\ \textbf{SSA-ratio negatives}}"),
     ]:
         r = abl["regimes"][rkey]
         if rkey == "tf_physics_ssa_fixed_load":
@@ -855,22 +1186,23 @@ Detector & labels & $\Fmain$ & $\AP$ & AUC & ($n{=}100$) & ($n{=}23$) & ($n{=}28
         )
     t3 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!htb]
 \centering
-\caption{Paired ten-seed ablation of the Transformer on the variable-load benchmark (matched initializations per seed). $\Delta\Fmain$ is the mean paired gain from SSA-ratio negatives, with exact two-sided sign-flip $p$-values.}
+\caption{Paired ten-seed ablation of the Transformer on the variable-load benchmark (matched initializations per seed). $\Delta\Fmain$ is the mean paired gain from SSA-ratio negatives, with exact two-sided sign-flip $p$-values. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, ROC-AUC the area under the receiver operating characteristic curve, SSA the state-space-averaged model, MSE mean squared error, and 5-NN five-nearest-neighbor scoring. Per-mode columns give isolated-fault recall.}
 \label{tab:10seed_ablation}
 \scriptsize
-\setlength{\tabcolsep}{4pt}
+\setlength{\tabcolsep}{2.5pt}
 \begin{tabular}{@{}lccccccc@{}}
 \toprule
-Training objective and scorer & $\Fmain$ & $\AP$ & ROC AUC & $\mathrm{ESR}_C$ (\%) & $\mathrm{ESR}_L$ (\%) & $R_{\mathrm{ds},1}$ (\%) & $\Delta\Fmain$ vs. SSA \\
+\shortstack[l]{Training objective\\and scorer} & $\Fmain$ & $\AP$ & ROC-AUC & \shortstack{$\mathrm{ESR}_C$\\ (\%)} & \shortstack{$\mathrm{ESR}_L$\\ (\%)} & \shortstack{$R_{\mathrm{ds},1}$\\ (\%)} & \shortstack{$\Delta\Fmain$ vs.\\SSA} \\
 \midrule
 """
         + "\n".join(abl_rows)
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\par\smallskip\parbox{\textwidth}{\scriptsize The SSA-ratio Transformer $\Fmain$ ($0.9417$) is the mean over the ten paired seeds of this zero-label ablation run; the separate clean replay in Table~\ref{tab:fra_noise_sweep} gives $0.9407$ and the scorer controls in Table~\ref{tab:representation_vs_scorer} give $0.9415$.}
+\end{table}
 """
     )
     _write_tex("table03_10seed_ablation.tex", t3)
@@ -899,28 +1231,29 @@ Training objective and scorer & $\Fmain$ & $\AP$ & ROC AUC & $\mathrm{ESR}_C$ (\
         )
     t4 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!t]
 \centering
-\caption{Leave-one-fault-out (LOFO) evaluation of the SSA-ratio Transformer over five seeds. In each row, the target mode is excluded from negative synthesis and evaluated zero-shot on isolated test faults.}
+\caption{Leave-one-fault-out (LOFO) evaluation of the SSA-ratio Transformer over five seeds. In each row, the target mode is excluded from negative synthesis and evaluated zero-shot on isolated test faults. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, ROC-AUC the area under the receiver operating characteristic curve, SD standard deviation, IQR interquartile range, and SSA the state-space-averaged model. Values are means $\pm$ SD over the five seeds; brackets give the median [IQR].}
 \label{tab:lofo_generalization}
 \footnotesize
-\setlength{\tabcolsep}{5pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
-Omitted mode & $n$ & Held-out ROC AUC & Included recall (\%) & Omitted mean $\pm$ SD (\%) & Omitted med. [IQR] (\%) & Overall $\Fmain$ \\
+Omitted mode & $n$ & \shortstack{Held-out\\ROC-AUC} & \shortstack{Included\\recall (\%)} & \shortstack{Omitted\\mean $\pm$ SD (\%)} & \shortstack{Omitted\\med.\ [IQR] (\%)} & \shortstack{Overall\\$\Fmain$} \\
 \midrule
 """
         + "\n".join(lofo_rows)
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 """
     )
     _write_tex("table04_lofo_generalization.tex", t4)
 
     # Table 5: Paired PSIM ratio audit by mode and load (apples-to-apples in-band recalls matching Fig. 3b)
     pa_csv_rows = _load_csv("paired_ratio_audit.csv")
+    load_only_rows = _load_csv("paired_ratio_load_only.csv")
     pa_rows = []
     for mk, mlbl in [
         ("Cout", r"$C_{\mathrm{out}}$"),
@@ -934,14 +1267,24 @@ Omitted mode & $n$ & Held-out ROC AUC & Included recall (\%) & Omitted mean $\pm
         ):
             v = pa["by_mode_and_load"][mk][lk]
             tf_in, lw_in, ssa_in = compute_paired_inband_recalls(pa_csv_rows, mk, lval)
+            load_only_vals = [
+                float(r["load_only_rel_fault_l2"])
+                for r in load_only_rows
+                if r["fault_component"] == mk and abs(float(r["load_ohm"]) - lval) < 1e-6
+            ]
+            if not load_only_vals:
+                raise ValueError(
+                    f"No load-only paired rows found for fault_component={mk!r}, load_ohm={lval}"
+                )
+            load_only_median = float(np.median(load_only_vals)) * 100.0
             mcol = mlbl if li == 0 else ""
             pa_rows.append(
                 f"{mcol} & {llbl} & {v['median_nom_rel_fault_l2']*100:.2f} & "
                 f"{v['median_nom_unit_only_rel_fault_l2']*100:.2f} & "
                 f"{v['median_nom_rel_delta_l2']*100:.1f} & "
+                f"{load_only_median:.2f} & "
                 f"{v['median_known_load_rel_fault_l2']*100:.3f} & "
                 f"{v['median_delta_cosine']:.3f} & "
-                f"{v['median_resonance_nom_rel_fault_l2']*100:.2f} & "
                 f"{tf_in:.1f} & {lw_in:.1f} & {ssa_in:.1f} \\\\"
             )
         if mk != "Rds_1":
@@ -949,23 +1292,22 @@ Omitted mode & $n$ & Held-out ROC AUC & Included recall (\%) & Omitted mean $\pm
 
     t5 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!t]
 \centering
-\caption{Matched-pair audit of the nominal-load ratio (135 healthy--fault pairs at $2$, $4$ and $8\,\Omega$). Each faulty sweep shares load and non-faulted component values with its healthy anchor. Errors compare $H_{\mathrm{healthy}}(R)\,\Gamma(4\,\Omega)$ with the simulated $H_{\mathrm{fault}}(R)$; the oracle column uses the known-load ratio $\Gamma(R)$. Recall columns give frozen in-band recall, as in Fig.~\ref{fig:fig03}(b).}
+\caption{Matched-pair audit of the nominal-load ratio (135 healthy--fault pairs at $2$, $4$ and $8\,\Omega$). Each faulty sweep shares load and non-faulted component values with its healthy anchor. All units compares $H_{\mathrm{healthy}}(R)\,\Gamma(4\,\Omega)$ with the simulated $H_{\mathrm{fault}}(R)$ using the nominal $4\,\Omega$ ratio and nominal-relative fault multiplier (Nom.\ unit restricts this to the nominal unit); Load-only evaluates $\Gamma$ at the anchor's actual load with all other components nominal; Oracle ($R{+}$unit) uses the known load and unit; Delta err.\ normalizes by $\|\Delta H\|_2$. TF denotes the SSA-ratio Transformer, LW Ledoit--Wolf Mahalanobis, SSA-res uniform-$L_2$ SSA residual fitting, and SSA the state-space-averaged model; the TF in-band, LW in-band and SSA-res in-band recall columns give frozen in-band (moderate and severe) recall, as in Fig.~\ref{fig:fig03}(b).}
 \label{tab:paired_ratio_audit}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
+\setlength{\tabcolsep}{1.6pt}
 \begin{tabular}{@{}llccccccccc@{}}
 \toprule
- & & All units & Nom. unit & Delta err. & Known-$R$ & Cosine & Res. band & TF in-band & LW in-band & SSA-res in-band \\
-Mode & Load & $e/\|H_f\|_2$ (\%) & $e/\|H_f\|_2$ (\%) & $e/\|\Delta H\|_2$ (\%) & $e/\|H_f\|_2$ (\%) & $\cos(\Delta H)$ & $e/\|H_f\|_2$ (\%) & recall (\%) & recall (\%) & recall (\%) \\
+\shortstack[l]{Mode} & \shortstack{Load} & \shortstack{All units\\ $e/\|H_f\|_2$ (\%)} & \shortstack{Nom. unit\\ $e/\|H_f\|_2$ (\%)} & \shortstack{Delta err.\\ $e/\|\Delta H\|_2$ (\%)} & \shortstack{Load-only\\ $e/\|H_f\|_2$ (\%)} & \shortstack{Oracle\\ ($R{+}$unit)\\ $e/\|H_f\|_2$ (\%)} & \shortstack{Cosine\\ $\cos(\Delta H)$} & \shortstack{TF\\in-band\\recall (\%)} & \shortstack{LW\\in-band\\recall (\%)} & \shortstack{SSA-res\\in-band\\recall (\%)} \\
 \midrule
 """
         + "\n".join(pa_rows)
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 """
     )
     _write_tex("table05_paired_ratio_audit.tex", t5)
@@ -1000,69 +1342,107 @@ Mode & Load & $e/\|H_f\|_2$ (\%) & $e/\|H_f\|_2$ (\%) & $e/\|\Delta H\|_2$ (\%) 
 
     t6 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!t]
 \centering
-\caption{FRA measurement-noise sweep on the variable-load benchmark. \emph{Frozen}: clean reference bank and threshold applied unchanged to noisy test sweeps. \emph{Recalibrated}: threshold (and Transformer reference bank) recomputed on noisy healthy sweeps. Parentheses give false positives out of $100$ healthy sweeps; $100/100$ corresponds to the trivial all-positive $\mathrm{F1}=0.8077$.}
+\caption{FRA measurement-noise sweep on the variable-load benchmark. \emph{Frozen}: clean reference bank and threshold applied unchanged to noisy test sweeps. \emph{Recalibrated}: threshold (and Transformer reference bank) recomputed on noisy healthy sweeps. Parentheses give false positives out of $100$ healthy sweeps; $100/100$ corresponds to the trivial all-positive $\mathrm{F1}=0.8077$. TF denotes the SSA-ratio Transformer, SSA the state-space-averaged model, SSA-unif.\ the uniform-$L_2$ SSA residual, SSA-RMS the healthy-RMS-weighted SSA residual, PCA principal component analysis, PCA-8 the retrospective rank-8 PCA, LW Ledoit--Wolf Mahalanobis, Fr.\ FP frozen-threshold false positives per $100$ healthy sweeps, Recal./Froz.\ recalibrated/frozen, and $\AP$ the average precision at $5\%$ prevalence. The Transformer $\AP$ column is frozen; $\AP$ is threshold-free and is therefore identical for the frozen and recalibrated protocols of the residual detectors.}
 \label{tab:fra_noise_sweep}
 \scriptsize
-\setlength{\tabcolsep}{3.0pt}
+\setlength{\tabcolsep}{1.4pt}
 \begin{tabular}{@{}lccccccccc@{}}
 \toprule
-$\sigma_{\mathrm{dB}} / \sigma_\phi$ & TF Frozen & TF Recal. & TF & SSA-unif. & SSA-unif. & SSA-RMS & PCA-8 clean & PCA-8 & LW Recal. \\
-$[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1 / $\AP$ & Recal. F1 & Rec. F1 (Fr. FP) & refit F1 & F1 (Fr. FP) \\
+\shortstack{$\sigma_{\mathrm{mag}} / \sigma_\phi$\\ $[\mathrm{dB} / ^\circ]$} & \shortstack{TF Frozen\\ F1 (FP)} & \shortstack{TF Recal.\\ F1 (FP)} & \shortstack{TF frozen\\ $\AP$} & \shortstack{SSA-unif.\\ Froz. F1 (FP)} & \shortstack{SSA-unif.\\ Recal. F1 / $\AP$} & \shortstack{SSA-RMS\\ Recal. F1} & \shortstack{PCA-8 clean\\ Rec. F1 (Fr. FP)} & \shortstack{PCA-8\\ refit F1} & \shortstack{LW Recal.\\ F1 (Fr. FP)} \\
 \midrule
 """
         + "\n".join(n_rows)
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\par\smallskip\parbox{\textwidth}{\scriptsize The clean Transformer F1 ($0.9407$) is the mean over the ten seeds of this noise-sweep run; the paired ablation run gives $0.9417$ (Table~\ref{tab:10seed_ablation}) and the scorer controls give $0.9415$ (Table~\ref{tab:representation_vs_scorer}).}
+\end{table}
 """
     )
     _write_tex("table06_fra_noise_frozen_vs_recalibrated.tex", t6)
 
-    # Table 7: Independent PSIM cohort & Unseen-load holdout
-    if ho is not None:
-        t7_rows = []
-        # Part (a): Independent cohort (frozen dataset_02 detectors)
-        t7_rows.append(r"\multicolumn{9}{l}{\textit{(a) Independent cohort, frozen detectors ($n=100$ healthy, $75$ in-band, $75$ guard-band faults)}} \\")
-        for dk, dlbl in [
-            ("carla_transformer_ssa", r"\textbf{SSA-ratio Transformer (10 seeds)}"),
-            ("mahalanobis_lw", "Mahalanobis (Ledoit--Wolf)"),
-            ("pca_var99", "PCA (99\\% var., $d=4$)"),
-            ("ssa_residual_uniform", "SSA residual (uniform $L_2$)"),
-            ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)"),
-        ]:
-            c_in = ind["clean_frozen"][dk]["inband_inrange"]
-            n_in = ind["noisy015_recalibrated"][dk]["inband_inrange"]
-            c_gb = ind["clean_frozen"][dk]["intermediate_guardband"]
-            n_gb = ind["noisy015_recalibrated"][dk]["intermediate_guardband"]
-            if dk == "carla_transformer_ssa":
-                t7_rows.append(
-                    f"{dlbl} & {c_in['fpr_frozen']['mean']*100:.1f}\\% & "
-                    f"${c_in['f1_frozen']['mean']:.4f}$ & ${c_in['auc_pr_pi05']['mean']:.4f}$ & "
-                    f"${n_in['f1_frozen']['mean']:.4f}$ & ${n_in['auc_pr_pi05']['mean']:.4f}$ & "
-                    f"{c_gb['recall_frozen']['mean']*100:.1f}\\% & {c_gb['matched_fpr05_recall']['mean']*100:.1f}\\% & "
-                    f"{n_gb['recall_frozen']['mean']*100:.1f}\\% \\\\"
-                )
-            else:
-                t7_rows.append(
-                    f"{dlbl} & {c_in['fpr_frozen']*100:.1f}\\% & "
-                    f"{c_in['f1_frozen']:.4f} & {c_in['auc_pr_pi05']:.4f} & "
-                    f"{n_in['f1_frozen']:.4f} & {n_in['auc_pr_pi05']:.4f} & "
-                    f"{c_gb['recall_frozen']*100:.1f}\\% & {c_gb['matched_fpr05_recall']*100:.1f}\\% & "
-                    f"{n_gb['recall_frozen']*100:.1f}\\% \\\\"
-                )
+    # Table 7a: Independent PSIM cohort (frozen dataset_02 detectors)
+    t7a_rows = []
+    for dk, dlbl in [
+        ("carla_transformer_ssa", r"\shortstack[l]{\textbf{SSA-ratio Transformer}\\ \textbf{(10 seeds)}}"),
+        ("mahalanobis_lw", r"\shortstack[l]{Mahalanobis\\ (Ledoit--Wolf)}"),
+        ("pca_var99", r"\shortstack[l]{PCA (99\% var.,\\ $d=4$)}"),
+        ("ssa_residual_uniform", r"\shortstack[l]{SSA residual\\ (uniform $L_2$)}"),
+        ("ssa_residual_healthy_rms", r"\shortstack[l]{SSA residual\\ (healthy RMS)}"),
+    ]:
+        c_in = ind["clean_frozen"][dk]["inband_inrange"]
+        n_in = ind["noisy015_recalibrated"][dk]["inband_inrange"]
+        c_gb = ind["clean_frozen"][dk]["intermediate_guardband"]
+        n_gb = ind["noisy015_recalibrated"][dk]["intermediate_guardband"]
+        if dk == "carla_transformer_ssa":
+            t7a_rows.append(
+                f"{dlbl} & {c_in['fpr_frozen']['mean']*100:.1f}\\% & "
+                f"${c_in['f1_frozen']['mean']:.4f}$ & ${c_in['auc_pr_pi05']['mean']:.4f}$ & "
+                f"${n_in['f1_frozen']['mean']:.4f}$ & ${n_in['auc_pr_pi05']['mean']:.4f}$ & "
+                f"{c_gb['recall_frozen']['mean']*100:.1f}\\% & {c_gb['matched_fpr05_recall']['mean']*100:.1f}\\% & "
+                f"{n_gb['recall_frozen']['mean']*100:.1f}\\% \\\\"
+            )
+        else:
+            t7a_rows.append(
+                f"{dlbl} & {c_in['fpr_frozen']*100:.1f}\\% & "
+                f"{c_in['f1_frozen']:.4f} & {c_in['auc_pr_pi05']:.4f} & "
+                f"{n_in['f1_frozen']:.4f} & {n_in['auc_pr_pi05']:.4f} & "
+                f"{c_gb['recall_frozen']*100:.1f}\\% & {c_gb['matched_fpr05_recall']*100:.1f}\\% & "
+                f"{n_gb['recall_frozen']*100:.1f}\\% \\\\"
+            )
 
-        # Part (b): Strict unseen-load holdout retraining
+    t7a = (
+        r"""
+\begin{table}[!htb]
+\centering
+\caption{Generalization to an independent cohort of fresh units. Detectors trained on the variable-load benchmark are applied with frozen thresholds and reference banks unchanged in the clean columns ($n=100$ healthy, $75$ in-band and $75$ guard-band faults); the $0.15\,\mathrm{dB}$ columns use thresholds and the Transformer reference bank recalibrated on noisy healthy sweeps. FPR denotes the false-positive rate, F1 the F1 score at the 97.5th-percentile threshold, $\mathrm{AP}_{0.05}$ the average precision at $5\%$ prevalence, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and matched FPR the empirical false-positive rate. Guard-band columns give recall at the frozen threshold (clean and $0.15\,\mathrm{dB}$ recalibrated) and at $5\%$ matched FPR (clean).}
+\label{tab:independent_cohort}
+\scriptsize
+\setlength{\tabcolsep}{1.8pt}
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+ & \shortstack{Clean\\FPR} & \shortstack{Clean\\F1} & \shortstack{Clean\\$\mathrm{AP}_{0.05}$} & \shortstack{0.15 dB\\recal. F1} & recal. $\mathrm{AP}_{0.05}$ & \shortstack[l]{Guard-band\\recall (clean,\\frozen)} & \shortstack[l]{Guard-band recall\\at 5\% matched\\FPR (clean)} & \shortstack[l]{Guard-band\\recall (0.15 dB,\\recal.)} \\
+\midrule
+"""
+        + "\n".join(t7a_rows)
+        + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+"""
+    )
+    _write_tex("table07a_independent_cohort.tex", t7a)
+
+    # Table 7b: Unseen-load holdout (extrapolation and interpolation)
+    if ho is not None:
+        ho_csv_rows = _load_csv("unseen_load_holdout.csv")
+
+        def _holdout_fpr_recal(scenario_key: str, detector_key: str) -> float:
+            sub = [
+                float(r["fpr_p975"])
+                for r in ho_csv_rows
+                if r["scenario"] == scenario_key
+                and r["detector"] == detector_key
+                and r["eval_split"] == "unseen_noisy015_recalibrated"
+            ]
+            if not sub:
+                raise ValueError(
+                    f"No holdout rows for scenario={scenario_key!r}, detector={detector_key!r}"
+                )
+            return float(np.mean(sub))
+
+        t7b_rows = []
         for sc_key, sc_title in [
-            ("extrapolation_2p5_6p5", r"(b) Unseen-load extrapolation: trained on $R \in [2.5, 6.5]\,\Omega$, tested on $[2.0, 2.5)\cup(6.5, 8.0]\,\Omega$"),
-            ("interpolation_excl_3p5_5p5", r"(c) Unseen-load interpolation: trained on $[2.0, 3.5)\cup(5.5, 8.0]\,\Omega$, tested on $[3.5, 5.5]\,\Omega$"),
+            ("extrapolation_2p5_6p5", r"(a) Unseen-load extrapolation: trained on $R \in [2.5, 6.5]\,\Omega$, tested on $[2.0, 2.5)\cup(6.5, 8.0]\,\Omega$"),
+            ("interpolation_excl_3p5_5p5", r"(b) Unseen-load interpolation: trained on $[2.0, 3.5)\cup(5.5, 8.0]\,\Omega$, tested on $[3.5, 5.5]\,\Omega$"),
         ]:
             sc = ho["scenarios"][sc_key]
-            t7_rows.append(r"\midrule")
-            t7_rows.append(
-                f"\\multicolumn{{9}}{{l}}{{\\textit{{{sc_title} ($n_H={sc['n_unseen_healthy']}, n_F={sc['n_unseen_fault']}$)}}}} \\\\"
+            if t7b_rows:
+                t7b_rows.append(r"\midrule")
+            t7b_rows.append(
+                f"\\multicolumn{{10}}{{l}}{{\\textit{{{sc_title} ($n_H={sc['n_unseen_healthy']}, n_F={sc['n_unseen_fault']}$)}}}} \\\\"
             )
             for dk, dlbl in [
                 ("carla_transformer_ssa", r"\textbf{SSA-ratio Transformer (5 seeds)}"),
@@ -1075,9 +1455,10 @@ $[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1
                 uc = sc["detectors"][dk]["unseen_clean"]
                 unr = sc["detectors"][dk]["unseen_noisy015_recalibrated"]
                 sc_seen = sc["detectors"][dk]["seen_clean"]
+                fpr_recal = _holdout_fpr_recal(sc_key, dk) * 100.0
                 if dk.startswith("carla_"):
-                    t7_rows.append(
-                        f"{dlbl} & {uc['fpr_p975']['mean']*100:.1f}\\% & "
+                    t7b_rows.append(
+                        f"{dlbl} & {uc['fpr_p975']['mean']*100:.1f}\\% & {fpr_recal:.1f}\\% & "
                         f"${uc['zero_p975_f1']['mean']:.4f}$ & ${uc['auc_pr_pi05']['mean']:.4f}$ & "
                         f"${unr['zero_p975_f1']['mean']:.4f}$ & ${unr['auc_pr_pi05']['mean']:.4f}$ & "
                         f"{uc['matched_fpr05_recall']['mean']*100:.1f}\\% & "
@@ -1085,8 +1466,8 @@ $[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1
                         f"{unr['matched_fpr05_recall']['mean']*100:.1f}\\% \\\\"
                     )
                 else:
-                    t7_rows.append(
-                        f"{dlbl} & {uc['fpr_p975']*100:.1f}\\% & "
+                    t7b_rows.append(
+                        f"{dlbl} & {uc['fpr_p975']*100:.1f}\\% & {fpr_recal:.1f}\\% & "
                         f"{uc['zero_p975_f1']:.4f} & {uc['auc_pr_pi05']:.4f} & "
                         f"{unr['zero_p975_f1']:.4f} & {unr['auc_pr_pi05']:.4f} & "
                         f"{uc['matched_fpr05_recall']*100:.1f}\\% & "
@@ -1094,29 +1475,153 @@ $[\mathrm{dB} / ^\circ]$ & F1 (FP) & F1 (FP) & $\AP$ & Froz. F1 (FP) & Recal. F1
                         f"{unr['matched_fpr05_recall']*100:.1f}\\% \\\\"
                     )
 
-        t7 = (
+        t7b = (
             r"""
-\begin{table*}[!t]
+\begin{table}[!htb]
 \centering
-\caption{Generalization beyond the main test split. (a) Detectors trained on the variable-load benchmark, applied unchanged to the independent cohort. (b--c) Retraining with load intervals held out (five seeds for neural detectors), clean and with $0.15\,\mathrm{dB} / 0.75^\circ$ jitter.}
-\label{tab:independent_and_load_holdout}
+\caption{Unseen-load holdout: detectors retrained with load intervals held out (five seeds for neural detectors), clean and with $0.15\,\mathrm{dB} / 0.75^\circ$ jitter. Clean columns use the clean-trained thresholds and reference banks; $0.15\,\mathrm{dB}$ columns use thresholds and Transformer reference banks recalibrated on noisy healthy sweeps. FPR denotes the false-positive rate, F1 the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, Rec.@5\% FPR the recall at $5\%$ matched false-positive rate, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, cl.\ clean, rec.\ recalibrated, and Seen-load F1 the clean F1 on the seen-load test split.}
+\label{tab:load_holdout}
 \scriptsize
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lcccccccc@{}}
+\setlength{\tabcolsep}{2.5pt}
+\begin{tabular}{@{}lccccccccc@{}}
 \toprule
- & Clean & Clean & Clean & 0.15 dB & 0.15 dB & Guard rec. / & Guard mFPR5 / & 0.15 dB Guard / \\
-Detector & FPR & F1 & $\AP$ & F1 (recal.) & $\AP$ & mFPR5$^\dagger$ & Seen F1$^\dagger$ & mFPR5$^\dagger$ \\
+ & Unseen & Unseen & Unseen & Unseen & Unseen & Unseen & Rec.@5\% & Seen-load & Rec.@5\% \\
+Detector & FPR cl. & FPR rec. & F1 cl. & $\AP$ cl. & F1 rec. & $\AP$ rec. & FPR cl. & F1 cl. & FPR rec. \\
 \midrule
 """
-            + "\n".join(t7_rows)
+            + "\n".join(t7b_rows)
             + r"""
 \bottomrule
 \end{tabular}
-\par\smallskip\parbox{\textwidth}{\scriptsize $^\dagger$In panel (a), the last three columns report intermediate guard-band recall (clean), guard-band recall at 5\% matched empirical FPR (clean), and guard-band recall under $0.15\,\mathrm{dB}$ recalibrated noise. In panels (b--c), they report unseen-load recall at 5\% matched FPR (clean), held-out seen-load F1 (clean), and unseen-load recall at 5\% matched FPR ($0.15\,\mathrm{dB}$ noisy).}
-\end{table*}
+\par\smallskip\parbox{\textwidth}{\scriptsize In interpolation, the SSA residual with train-$R$ bounds admits the full $2$--$8\,\Omega$ range, including the excluded interval (bounds $0.5$--$2.0 \times 4\,\Omega$); only observations are excluded.}
+\end{table}
 """
         )
-        _write_tex("table07_independent_and_load_holdout.tex", t7)
+        _write_tex("table07b_load_holdout.tex", t7b, resize=False)
+
+    # Table 8: Operating points (sensitivity, false alarms, PPV) and independent healthy FA by load
+    noise_rows = _load_csv("fra_noise_frozen_vs_recalibrated.csv")
+    ind_sample_rows = _load_csv("independent_cohort_samples.csv")
+
+    def _mean_or_value(value: Any) -> float:
+        return float(value["mean"]) if isinstance(value, dict) else float(value)
+
+    def _noise_rate(detector_key: str, sigma_db: float, protocol: str, column: str) -> float:
+        sub = [
+            r
+            for r in noise_rows
+            if r["detector_key"] == detector_key
+            and abs(float(r["sigma_db"]) - sigma_db) < 1e-9
+            and r["protocol"] == protocol
+        ]
+        if not sub:
+            raise ValueError(
+                f"No noise rows for detector_key={detector_key!r}, sigma_db={sigma_db}, protocol={protocol!r}"
+            )
+        return float(np.mean([float(r[column]) for r in sub]))
+
+    def _ppv(tpr: float, fpr: float) -> float:
+        return 0.05 * tpr / (0.05 * tpr + 0.95 * fpr)
+
+    sample_columns = {
+        "carla_transformer_ssa": "tf_ssa_detect_rate",
+        "mahalanobis_lw": "lw_detected",
+        "pca_var99": "pca_var99_detected",
+        "ssa_residual_uniform": "ssa_res_uniform_detected",
+        "ssa_residual_healthy_rms": None,
+    }
+    t8_global_rows = []
+    t8_load_rows = []
+    for dk, dlbl in [
+        ("carla_transformer_ssa", r"\textbf{SSA-ratio Transformer (10 seeds)}"),
+        ("mahalanobis_lw", "Mahalanobis (Ledoit--Wolf)"),
+        ("pca_var99", r"PCA (99\% var., $d=4$)"),
+        ("ssa_residual_uniform", r"SSA residual (uniform $L_2$)"),
+        ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)"),
+    ]:
+        tpr_c = _noise_rate(dk, 0.0, "frozen", "zero_p975_recall")
+        fpr_c = _noise_rate(dk, 0.0, "frozen", "fpr_p975")
+        tpr_n = _noise_rate(dk, 0.15, "frozen", "zero_p975_recall")
+        fpr_n = _noise_rate(dk, 0.15, "frozen", "fpr_p975")
+        tpr_r = _noise_rate(dk, 0.15, "recalibrated", "zero_p975_recall")
+        fpr_r = _noise_rate(dk, 0.15, "recalibrated", "fpr_p975")
+        c_ind = ind["clean_frozen"][dk]["inband_inrange"]
+        tpr_i = _mean_or_value(c_ind["recall_frozen"])
+        fpr_i = _mean_or_value(c_ind["fpr_frozen"])
+        values = [
+            tpr_c * 100.0,
+            fpr_c * 100.0,
+            _ppv(tpr_c, fpr_c) * 100.0,
+            tpr_n * 100.0,
+            fpr_n * 100.0,
+            _ppv(tpr_n, fpr_n) * 100.0,
+            _ppv(tpr_r, fpr_r) * 100.0,
+            tpr_i * 100.0,
+            fpr_i * 100.0,
+            _ppv(tpr_i, fpr_i) * 100.0,
+        ]
+        global_cells = [f"{value:.1f}" for value in values]
+        t8_global_rows.append(f"{dlbl} & " + " & ".join(global_cells) + r" \\")
+        sample_col = sample_columns[dk]
+        load_cells = []
+        if sample_col is None:
+            load_cells = ["--", "--", "--", "--"]
+        else:
+            for low, high in ((2.0, 4.0), (4.0, 8.0)):
+                group = [
+                    float(r[sample_col])
+                    for r in ind_sample_rows
+                    if r["stratum"] == "healthy_inrange"
+                    and low <= float(r["load_ohm"]) < high
+                ]
+                load_cells.append(f"{float(np.mean(group))*100.0:.1f}")
+            for low, high in ((2.0, 4.0), (4.0, 8.0)):
+                group = [
+                    float(r[sample_col])
+                    for r in ind_sample_rows
+                    if r["stratum"] == "inband_single"
+                    and low <= float(r["load_ohm"]) < high
+                ]
+                load_cells.append(f"{float(np.mean(group))*100.0:.1f}")
+        t8_load_rows.append(f"{dlbl} & " + " & ".join(load_cells) + r" \\")
+
+    t8 = (
+        r"""
+\begin{table*}[!htb]
+\centering
+\caption{Operating points of five detectors at a hypothetical $5\%$ fault prevalence ($50$ faulty and $950$ healthy sweeps per $1{,}000$), computed from mean sensitivity and false-alarm rates; $\mathrm{PPV} = 0.05\,\mathrm{TPR}/(0.05\,\mathrm{TPR}+0.95\,\mathrm{FPR})$. Sens.\ is sensitivity (recall), FPR the false-positive (false-alarm) rate, PPV the positive predictive value, TPR the true-positive rate, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and recal.\ recalibrated on noisy healthy sweeps. No field data are used. (a) Global operating points; independent-cohort columns use clean frozen thresholds. (b) Exploratory load-stratified healthy false-positive rates and in-band recalls on the independent cohort; dashes indicate that per-sweep decisions were not archived for the healthy-RMS SSA residual.}
+\label{tab:operating_points}
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\textit{(a) Global operating points}\par\smallskip
+\begin{tabular}{@{}lcccccccccc@{}}
+\toprule
+ & \multicolumn{3}{c}{Main test clean (\%)} & \multicolumn{4}{c}{Main test 0.15\,dB (\%)} & \multicolumn{3}{c}{Independent cohort (\%)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-8}\cmidrule(lr){9-11}
+Detector & Sens. & FPR & PPV & Sens. & FPR & PPV & PPV recal. & Sens. & FPR & PPV \\
+\midrule
+"""
+        + "\n".join(t8_global_rows)
+        + r"""
+\bottomrule
+\end{tabular}
+\par\medskip
+\textit{(b) Load-stratified independent-cohort rates}\par\smallskip
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Healthy FPR by load (\%)} & \multicolumn{2}{c}{In-band recall by load (\%)} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Detector & \shortstack{$2$--$4\,\Omega$\\ ($n=33$)} & \shortstack{$4$--$8\,\Omega$\\ ($n=67$)} & \shortstack{$2$--$4\,\Omega$\\ ($n=25$)} & \shortstack{$4$--$8\,\Omega$\\ ($n=50$)} \\
+\midrule
+"""
+        + "\n".join(t8_load_rows)
+        + r"""
+\bottomrule
+\end{tabular}
+\end{table*}
+"""
+    )
+    _write_tex("table08_operating_points.tex", t8, resize=False, keep_star=True)
 
     # Appendix Table A1: 5 Encoder Backbones
     enc_rows = []
@@ -1133,12 +1638,12 @@ Detector & FPR & F1 & $\AP$ & F1 (recal.) & $\AP$ & mFPR5$^\dagger$ & Seen F1$^\
         )
     ta1 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!t]
 \centering
-\caption{Five encoder architectures trained with the same SSA-ratio negatives (five paired seeds). The bracketed value is the GRU median across seeds.}
+\caption{Five encoder architectures trained with the same SSA-ratio negatives (five paired seeds). The bracketed value is the GRU median across seeds. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, SSA the state-space-averaged model, ESR equivalent series resistance, SD standard deviation, LSTM long short-term memory, GRU gated recurrent unit, Conv1D 1-D convolutional network, and MLP multilayer perceptron.}
 \label{tab:encoder_backbones}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
 Encoder & Clean $\Fmain$ & Noisy 0.15 dB $\Fmain$ & $\AP$ & $\mathrm{ESR}_C$ (\%) & $\mathrm{ESR}_L$ (\%) & $R_{\mathrm{ds},1}$ (\%) \\
@@ -1148,7 +1653,7 @@ Encoder & Clean $\Fmain$ & Noisy 0.15 dB $\Fmain$ & $\AP$ & $\mathrm{ESR}_C$ (\%
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\end{table}
 """
     )
     _write_tex("tableA1_encoder_backbones.tex", ta1)
@@ -1175,12 +1680,12 @@ Encoder & Clean $\Fmain$ & Noisy 0.15 dB $\Fmain$ & $\AP$ & $\mathrm{ESR}_C$ (\%
         )
     ta2 = (
         r"""
-\begin{table*}[!t]
+\begin{table}[!t]
 \centering
-\caption{Representation versus scorer over ten seeds: $\Fmain$ for four zero-label scorers applied to the same embeddings, and $\AP$ under 5-NN scoring.}
+\caption{Representation versus scorer over ten seeds: $\Fmain$ for four zero-label scorers applied to the same embeddings, and $\AP$ under 5-NN scoring. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, 5-NN five-nearest-neighbor scoring, PCA principal component analysis, SSA the state-space-averaged model, and $\mathbf{h}$/$\mathbf{z}$ the latent/projected embeddings.}
 \label{tab:representation_vs_scorer}
 \footnotesize
-\setlength{\tabcolsep}{4.5pt}
+\setlength{\tabcolsep}{3.2pt}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 Representation & 5-NN $\Fmain$ & Ledoit--Wolf $\Fmain$ & PCA ($d{=}5$) $\Fmain$ & PCA ($d{=}10$) $\Fmain$ & 5-NN $\AP$ \\
@@ -1190,7 +1695,8 @@ Representation & 5-NN $\Fmain$ & Ledoit--Wolf $\Fmain$ & PCA ($d{=}5$) $\Fmain$ 
         + r"""
 \bottomrule
 \end{tabular}
-\end{table*}
+\par\smallskip\parbox{\textwidth}{\scriptsize The SSA-negatives ($\mathbf{z}$) 5-NN $\Fmain$ ($0.9415$) is the mean over ten seeds of this scorer-control run; the paired ablation run gives $0.9417$ (Table~\ref{tab:10seed_ablation}) and the clean noise-sweep replay gives $0.9407$ (Table~\ref{tab:fra_noise_sweep}).}
+\end{table}
 """
     )
     _write_tex("tableA2_representation_vs_scorer.tex", ta2)
@@ -1198,14 +1704,8 @@ Representation & 5-NN $\Fmain$ & Ledoit--Wolf $\Fmain$ & PCA ($d{=}5$) $\Fmain$ 
 
 def main() -> None:
     print("Generating MLWA figures and elsarticle tables...")
-    # Keep fig01, fig02, and copy fig09 -> fig08 for clean sequential numbering
-    src_att_pdf = FIG_DIR / "fig09_attention_and_jacobian_saliency.pdf"
-    src_att_png = FIG_DIR / "fig09_attention_and_jacobian_saliency.png"
-    if src_att_pdf.exists():
-        shutil.copy(src_att_pdf, FIG_DIR / "fig08_mechanistic_attribution.pdf")
-    if src_att_png.exists():
-        shutil.copy(src_att_png, FIG_DIR / "fig08_mechanistic_attribution.png")
-
+    # Keep fig01 and fig02; regenerate fig08 from the archived attention audit.
+    build_fig08_mechanistic_attribution()
     build_fig03_paired_ratio_audit()
     build_fig04_pr_and_ablation()
     build_fig05_lofo_and_encoders()

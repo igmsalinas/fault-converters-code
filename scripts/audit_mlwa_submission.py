@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import sys
 from pathlib import Path
@@ -11,7 +12,11 @@ from typing import List
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "papers" / "results" / "mlwa_study_dataset02"
-PAPER_DIR = ROOT.parent / "variable-load-fra-paper"
+PAPER_DIR = (
+    Path(os.environ["MLWA_PAPER_DIR"])
+    if os.environ.get("MLWA_PAPER_DIR")
+    else ROOT.parent / "variable-load-fra-paper"
+)
 
 
 def _strip_tex_for_wordcount(tex: str) -> str:
@@ -84,11 +89,11 @@ def run_audit() -> List[str]:
             if len(hl) > 85:
                 errors.append(f"Highlight {i} exceeds 85 chars ({len(hl)}): {hl}")
 
-    # 5. All citations in \cite{...} exist in references.bib
+    # 5. All citations in \cite/\citet/\citep{...} exist in references.bib
     bib = (PAPER_DIR / "references.bib").read_text(encoding="utf-8")
     bib_keys = set(re.findall(r"@\w+\{([^,\s]+),", bib))
     cited_keys = set()
-    for group in re.findall(r"\\cite\{([^}]+)\}", tex):
+    for group in re.findall(r"\\cite[tp]?\*?(?:\[[^\]]*\])*\{([^}]+)\}", tex):
         for k in group.split(","):
             cited_keys.add(k.strip())
     missing_bib = sorted(cited_keys - bib_keys)

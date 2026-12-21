@@ -338,9 +338,11 @@ def plot_fig02_physics_ssa_fidelity_and_bode(
     physics_audit_ds02: Dict[str, Any],
     physics_audit_ds01: Dict[str, Any],
     save_paths: Optional[Sequence[Union[str, Path]]] = None,
+    apply_style: bool = True,
 ) -> plt.Figure:
     """Plot 3-panel Bode load confound, complex SSA fault ratios, and PSIM L2 audit."""
-    apply_publication_style()
+    if apply_style:
+        apply_publication_style()
     fig = plt.figure(figsize=(15.0, 5.6))
     fig.patch.set_facecolor("#ffffff")
     gs = fig.add_gridspec(2, 3, width_ratios=[1.22, 1.08, 0.94], hspace=0.22, wspace=0.33)
@@ -402,7 +404,7 @@ def plot_fig02_physics_ssa_fidelity_and_bode(
 
     ax_phs.set_xscale("log")
     ax_phs.set_xlabel(r"Frequency $f\;[\mathrm{kHz}]$", fontweight="bold")
-    ax_phs.set_ylabel(r"$\angle G_{vd}(j\omega)\;[\mathrm{deg}]$", fontweight="bold")
+    ax_phs.set_ylabel(r"Phase $G_{vd}(j\omega)\;[\mathrm{deg}]$", fontweight="bold")
     ax_phs.grid(True, which="both", alpha=0.45)
     style_axis(ax_phs)
 
@@ -437,7 +439,7 @@ def plot_fig02_physics_ssa_fidelity_and_bode(
         ax_rat_p.plot(f_khz, np.rad2deg(np.angle(gamma)), color=col, ls=ls, lw=1.9)
 
     ax_rat_m.set_xscale("log")
-    ax_rat_m.set_ylim(-3.3, 9.4)
+    ax_rat_m.set_ylim(-3.3, 13.0)
     ax_rat_m.set_ylabel(r"$20\log_{10}|\Gamma_{\alpha}(j\omega)|\;[\mathrm{dB}]$", fontweight="bold")
     ax_rat_m.set_title(r"(b) Nominal-Load SSA Fault Ratios $\Gamma_{\alpha}(j\omega)$", loc="left", pad=8)
     ax_rat_m.grid(True, which="both", alpha=0.45)
@@ -447,7 +449,7 @@ def plot_fig02_physics_ssa_fidelity_and_bode(
 
     ax_rat_p.set_xscale("log")
     ax_rat_p.set_xlabel(r"Frequency $f\;[\mathrm{kHz}]$", fontweight="bold")
-    ax_rat_p.set_ylabel(r"$\angle\Gamma_{\alpha}(j\omega)\;[\mathrm{deg}]$", fontweight="bold")
+    ax_rat_p.set_ylabel(r"Phase $\Gamma_{\alpha}(j\omega)\;[\mathrm{deg}]$", fontweight="bold")
     ax_rat_p.grid(True, which="both", alpha=0.45)
     style_axis(ax_rat_p)
 
@@ -1433,8 +1435,19 @@ def plot_fig09_attention_and_jacobian_saliency(
 ) -> plt.Figure:
     """Plot self-attention key routing vs input-Jacobian resonance load-invariance notch."""
     apply_publication_style()
-    fig, (ax_att, ax_sal) = plt.subplots(1, 2, figsize=(14.8, 5.4), gridspec_kw={"wspace": 0.31})
+    plt.rcParams.update(
+        {
+            "font.family": "serif",
+            "font.serif": ["cmr10"],
+            "mathtext.fontset": "cm",
+            "axes.formatter.use_mathtext": True,
+            "pdf.fonttype": 42,
+            "ps.fonttype": 42,
+        }
+    )
+    fig, (ax_att, ax_sal) = plt.subplots(1, 2, figsize=(10.0, 5.2), gridspec_kw={"wspace": 0.30})
     fig.patch.set_facecolor("#ffffff")
+    fig.subplots_adjust(left=0.095, right=0.985, top=0.90, bottom=0.42)
 
     freqs_khz = np.array(attn_audit["frequencies_hz"], dtype=float) / 1000.0
     n_bins = float(len(freqs_khz))
@@ -1442,15 +1455,16 @@ def plot_fig09_attention_and_jacobian_saliency(
     # Panel (a): Self-Attention Key Routing Across 101 Frequency Tokens (10 Seeds)
     att_reg = attn_audit["attention_by_regime"]
     att_specs = [
-        ("tf_physics_ssa_fixed_load", "CARLA-Transformer (SSA", COL_SSA, "-"),
-        ("tf_recon_only", "AE-Transformer (MSE", COL_BURG, "--"),
-        ("tf_heuristic", "CARLA-Transformer (Heuristic", COL_TERRA, ":"),
+        ("tf_physics_ssa_fixed_load", "SSA-ratio Transformer", COL_SSA, "-"),
+        ("tf_recon_only", "Reconstruction-only (MSE)", COL_BURG, "--"),
+        ("tf_heuristic", "Heuristic negatives", COL_TERRA, ":"),
     ]
-    ax_att.axvspan(0.7, 2.0, color="#fff3cd", alpha=0.55, zorder=0, label="Resonance band ($0.7\\text{--}2.0\\,\\mathrm{kHz}$)")
+    # cmr10 (OT1) maps U+007C to its en-dash glyph; keep the band labels in CM.
+    ax_att.axvspan(0.7, 2.0, color="#fff3cd", alpha=0.55, zorder=0, label="Resonance band (0.7{2.0 kHz)")
     max_att_upper = 1.5
     for rkey, rprefix, col, ls in att_specs:
         h_mean = float(att_reg[rkey]["normalized_entropy"]["mean"])
-        rlbl = f"{rprefix}, $H = {h_mean:.4f}$)"
+        rlbl = f"{rprefix}, entropy {h_mean:.4f}"
         mean_p = 100.0 * np.array(att_reg[rkey]["mean_key_profile_across_seeds"], dtype=float)
         std_p = 100.0 * np.array(att_reg[rkey]["std_key_profile_across_seeds"], dtype=float)
         max_att_upper = max(max_att_upper, float(np.max(mean_p + std_p)))
@@ -1462,23 +1476,34 @@ def plot_fig09_attention_and_jacobian_saliency(
     ax_att.set_xlim(0.1, 50.0)
     ax_att.set_ylim(0.0, max_att_upper * 1.18)
     ax_att.set_xlabel("Frequency $f$ [kHz]", fontweight="bold")
-    ax_att.set_ylabel("Mean Key Attention Weight [% per bin]", fontweight="bold")
-    ax_att.set_title("(a) Self-Attention Routing: Resonance Collapse vs. Global Bus", loc="left", pad=10)
+    ax_att.set_ylabel("Mean key attention weight [% per bin]", fontweight="bold")
+    ax_att.set_title("(a) Attention weight per frequency bin", loc="left", pad=10)
     ax_att.grid(True, which="both", alpha=0.45, zorder=0)
     style_axis(ax_att)
-    ax_att.legend(loc="upper right", fontsize=7.8, framealpha=0.96)
+    ax_att.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=1,
+        fontsize=10.5,
+        frameon=True,
+        framealpha=0.96,
+    )
 
     # Panel (b): Input-Jacobian Score Saliency -> Resonance Load-Invariance Notch
     sal_reg = attn_audit["saliency_by_regime"]
     sal_str = attn_audit["saliency_by_stratum_ssa_fixed_load"]
 
-    ax_sal.axvspan(0.7, 2.0, color="#fff3cd", alpha=0.60, zorder=0, label="Load-$Q$ resonance band ($0.7\\text{--}2.0\\,\\mathrm{kHz}$)")
+    ax_sal.axvspan(0.7, 2.0, color="#fff3cd", alpha=0.60, zorder=0, label="Resonance band (0.7{2.0 kHz)")
 
     mse_sal = n_bins * np.array(sal_reg["tf_recon_only"]["normalized_mean_profile"], dtype=float)
     heur_sal = n_bins * np.array(sal_reg["tf_heuristic"]["normalized_mean_profile"], dtype=float)
-    ssa_healthy = n_bins * np.array(sal_str["healthy"]["normalized_mean_profile"], dtype=float)
+    ssa_all = n_bins * np.array(sal_reg["tf_physics_ssa_fixed_load"]["normalized_mean_profile"], dtype=float)
     ssa_esrc = n_bins * np.array(sal_str["single_Esr_C"]["normalized_mean_profile"], dtype=float)
     ssa_rds1 = n_bins * np.array(sal_str["single_Rds_1"]["normalized_mean_profile"], dtype=float)
+
+    res_mse = float(sal_reg["tf_recon_only"]["band_enrichment"]["resonance"]["mean"])
+    res_heur = float(sal_reg["tf_heuristic"]["band_enrichment"]["resonance"]["mean"])
+    res_ssa_all = float(sal_reg["tf_physics_ssa_fixed_load"]["band_enrichment"]["resonance"]["mean"])
 
     ax_sal.plot(
         freqs_khz,
@@ -1486,7 +1511,7 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_BURG,
         ls="--",
         lw=2.0,
-        label=r"AE-TF (MSE): $2.92\times$ Resonance Spike",
+        label=rf"Reconstruction-only (MSE): ${res_mse:.2f}\times$ in band",
         zorder=3,
     )
     ax_sal.plot(
@@ -1495,16 +1520,16 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_TERRA,
         ls=":",
         lw=1.8,
-        label=r"CARLA-TF (Heuristic): $2.67\times$ Resonance Spike",
+        label=rf"Heuristic negatives: ${res_heur:.2f}\times$ in band",
         zorder=3,
     )
     ax_sal.plot(
         freqs_khz,
-        ssa_healthy,
+        ssa_all,
         color=COL_SSA,
         ls="-",
         lw=2.5,
-        label=r"CARLA-TF (SSA, Healthy): $0.83\times$ Notch",
+        label=rf"SSA-ratio Transformer: ${res_ssa_all:.2f}\times$ in band",
         zorder=5,
     )
     ax_sal.plot(
@@ -1513,7 +1538,7 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_TEAL,
         ls="-.",
         lw=1.8,
-        label=r"CARLA-TF (SSA, Single $\mathrm{ESR}_C$)",
+        label=r"SSA-ratio Transformer, single-$\mathrm{ESR}_C$ sweeps",
         zorder=4,
     )
     ax_sal.plot(
@@ -1523,17 +1548,17 @@ def plot_fig09_attention_and_jacobian_saliency(
         ls="-",
         lw=1.5,
         alpha=0.9,
-        label=r"CARLA-TF (SSA, Single $R_{\mathrm{ds},1}$)",
+        label=r"SSA-ratio Transformer, single-$R_{\mathrm{ds},1}$ sweeps",
         zorder=4,
     )
     ax_sal.axhline(1.0, color="#555555", ls=":", lw=1.1, label="Uniform sensitivity ($1.0\\times$)")
 
-    min_idx = int(np.argmin(ssa_healthy[(freqs_khz >= 0.7) & (freqs_khz <= 2.0)]))
+    min_idx = int(np.argmin(ssa_all[(freqs_khz >= 0.7) & (freqs_khz <= 2.0)]))
     res_mask_idx = np.where((freqs_khz >= 0.7) & (freqs_khz <= 2.0))[0]
     notch_idx = int(res_mask_idx[min_idx])
     ax_sal.annotate(
-        "Resonance load-\ninvariance notch",
-        xy=(float(freqs_khz[notch_idx]), float(ssa_healthy[notch_idx])),
+        "Reduced score sensitivity\nin the resonance band",
+        xy=(float(freqs_khz[notch_idx]), float(ssa_all[notch_idx])),
         xytext=(3.2, 1.68),
         fontsize=8.1,
         fontweight="bold",
@@ -1546,11 +1571,18 @@ def plot_fig09_attention_and_jacobian_saliency(
     ax_sal.set_xlim(0.1, 50.0)
     ax_sal.set_ylim(0.25, max_sal_upper * 1.14)
     ax_sal.set_xlabel("Frequency $f$ [kHz]", fontweight="bold")
-    ax_sal.set_ylabel(r"Input-Jacobian $\|\nabla_X a(X)\|_2$ [$\times$ uniform]", fontweight="bold")
-    ax_sal.set_title("(b) Input-Jacobian Saliency Reveals Load-Invariance Mechanism", loc="left", pad=10)
+    ax_sal.set_ylabel(r"$\|\nabla_{\mathbf{X}_k} a(\mathbf{X})\|_2$ [$\times$ uniform]", fontweight="bold")
+    ax_sal.set_title("(b) Score gradient per frequency bin", loc="left", pad=10)
     ax_sal.grid(True, which="both", alpha=0.45, zorder=0)
     style_axis(ax_sal)
-    ax_sal.legend(loc="upper right", fontsize=7.7, framealpha=0.96)
+    ax_sal.legend(
+        loc="upper center",
+        bbox_to_anchor=(0.5, -0.22),
+        ncol=1,
+        fontsize=10.5,
+        frameon=True,
+        framealpha=0.96,
+    )
 
     save_figure(fig, save_paths)
     return fig

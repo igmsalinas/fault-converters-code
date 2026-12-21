@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-from pathlib import Path
-
 from scripts.audit_mlwa_submission import PAPER_DIR, _strip_tex_for_wordcount, run_audit
 
 
@@ -24,7 +22,7 @@ def test_strip_tex_preserves_formatted_prose_words():
 
 
 def test_highlights_file_respects_elsevier_85_char_limit():
-    hl_path = Path("/home/nacho/projects/variable-load-fra-paper/HIGHLIGHTS.md")
+    hl_path = PAPER_DIR / "HIGHLIGHTS.md"
     if not hl_path.exists():
         return
     bullets = [

@@ -51,6 +51,44 @@ def _dict_to_mult_vec(mults: Mapping[str, float]) -> np.ndarray:
     return np.array([float(mults[c]) for c in PARAM_NAMES], dtype=np.float64)
 
 
+def compute_paired_load_only_error(
+    h_healthy: np.ndarray,
+    h_fault: np.ndarray,
+    frequencies: np.ndarray,
+    base_converter: BuckConverter,
+    anchor_load_multiplier: float,
+    fault_component: str,
+    fault_nominal_multiplier: float,
+) -> float:
+    """Relative L2 error of the load-only ratio prediction ``H_healthy * Gamma(R_anchor)``.
+
+    ``Gamma`` is the fault-to-healthy transfer-function ratio of Eq. (3)
+    evaluated with the anchor's actual load multiplier and nominal values for
+    every other component; only ``fault_component`` moves to its fault
+    multiplier. Returns ``||H_healthy * Gamma - H_fault||_2 / ||H_fault||_2``.
+    """
+    if fault_component not in _COMP_TO_INDEX or fault_component == "Rout":
+        raise ValueError(f"Unsupported fault_component: {fault_component!r}")
+
+    freqs = np.asarray(frequencies, dtype=np.float64)
+    omega = 2.0 * np.pi * freqs
+    h_h = np.asarray(h_healthy, dtype=np.complex128)
+    h_f = np.asarray(h_fault, dtype=np.complex128)
+    norm_fault = max(_complex_l2(h_f), 1e-15)
+
+    comp_idx = _COMP_TO_INDEX[fault_component]
+    m_load = np.ones(6, dtype=np.float64)
+    m_load[_COMP_TO_INDEX["Rout"]] = float(anchor_load_multiplier)
+    m_load_flt = m_load.copy()
+    m_load_flt[comp_idx] = float(fault_nominal_multiplier)
+
+    gamma_load = evaluate_buck_ssa_response(
+        m_load_flt, omega, base_converter
+    ) / evaluate_buck_ssa_response(m_load, omega, base_converter)
+    h_synth_load = h_h * gamma_load
+    return _complex_l2(h_synth_load - h_f) / norm_fault
+
+
 def compute_paired_ratio_discrepancy(
     h_healthy: np.ndarray,
     h_fault: np.ndarray,
