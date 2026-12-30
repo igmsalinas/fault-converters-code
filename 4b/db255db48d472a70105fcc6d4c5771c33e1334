@@ -1,0 +1,21 @@
+papers/results/mlwa_study_dataset02/matched_negative_control.csv
+  s_e807969c758ba7::t_30cfa73678d750 1-3661
+papers/results/mlwa_study_dataset02/matched_negative_control.json
+  s_e807969c758ba7::t_43be72c301d4e5 1-4223
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "4bdb255db48d472a70105fcc6d4c5771c33e1334",
+  "prompts": {},
+  "sessions": {
+    "s_e807969c758ba7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "s_e807969c758ba7",
+        "model": "unknown"
+      },
+      "human_author": "Ignacio Martin Salinas <ignaciomartinsalinas@gmail.com>"
+    }
+  }
+}
