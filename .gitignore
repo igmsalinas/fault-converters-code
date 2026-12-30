@@ -26,3 +26,6 @@ cache/
 # Multi-seed study checkpoints (GBs); results are versioned under papers/results/
 experiments/dataset_01_mlwa_study/
 experiments/dataset_02_mlwa_study/
+
+# Networks and scores of the two studies added for MLWA; results are versioned
+experiments/mlwa_comment_studies/
