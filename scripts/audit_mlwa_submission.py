@@ -3,14 +3,21 @@
 
 from __future__ import annotations
 
+import contextlib
+import csv
+import io
 import json
 import os
 import re
 import sys
+import tempfile
 from pathlib import Path
-from typing import List
+from statistics import median
+from typing import Any, Dict, List, Tuple
 
 ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
 RESULTS_DIR = ROOT / "papers" / "results" / "mlwa_study_dataset02"
 PAPER_DIR = (
     Path(os.environ["MLWA_PAPER_DIR"])
@@ -21,7 +28,7 @@ PAPER_DIR = (
 
 def _strip_tex_for_wordcount(tex: str) -> str:
     body = tex.split(r"\begin{document}", 1)[-1].split(r"\end{document}", 1)[0]
-    body = re.sub(r"%.*", "", body)
+    body = re.sub(r"(?<!\\)%.*", "", body)
     body = re.sub(r"\\begin\{table\*?\}.*?\\end\{table\*?\}", " ", body, flags=re.S)
     body = re.sub(r"\\begin\{figure\*?\}.*?\\end\{figure\*?\}", " ", body, flags=re.S)
     body = re.sub(r"\\begin\{equation\}.*?\\end\{equation\}", " ", body, flags=re.S)
@@ -41,6 +48,166 @@ def _section_words(tex: str, sec_label: str, next_label: str) -> int:
         return 0
     chunk = tex[start_m.end() : start_m.end() + end_m.start()] if end_m else tex[start_m.end():]
     return len(_strip_tex_for_wordcount(r"\begin{document}" + chunk + r"\end{document}").split())
+
+
+def check_tables_match_generator(paper_dir: Path) -> List[str]:
+    """Regenerate every table in a temporary folder and require identical files.
+
+    The generator is the only place where archived values are rounded, so a byte
+    comparison verifies each printed cell, not only the headline numbers.
+    """
+    from scripts import generate_mlwa_submission_artifacts as gen
+
+    errors: List[str] = []
+    original_dir = gen.TAB_DIR
+    with tempfile.TemporaryDirectory() as tmp:
+        gen.TAB_DIR = Path(tmp)
+        try:
+            with contextlib.redirect_stdout(io.StringIO()):
+                gen.build_all_tables()
+        finally:
+            gen.TAB_DIR = original_dir
+        expected = {f.name: f.read_bytes() for f in Path(tmp).glob("*.tex")}
+    present = {f.name: f.read_bytes() for f in (paper_dir / "tables").glob("*.tex")}
+    for name in sorted(expected.keys() | present.keys()):
+        if name not in present:
+            errors.append(f"Generated table missing from the paper: {name}")
+        elif name not in expected:
+            errors.append(f"Paper table not produced by the generator: {name}")
+        elif expected[name] != present[name]:
+            errors.append(f"Table differs from the archived results: {name}")
+    return errors
+
+
+def expected_statements() -> List[Tuple[str, str, str]]:
+    """Return (document, label, sentence fragment) triples built from archived results."""
+    from scripts.generate_mlwa_submission_artifacts import _err, _pct, _score
+
+    def load(name: str) -> Any:
+        return json.loads((RESULTS_DIR / name).read_text())
+
+    abl = load("ablation_transformer_10seed_zero_label.json")["regimes"]
+    det = load("physical_residual_and_benchmark_full.json")["detectors"]
+    ns = load("fra_noise_frozen_vs_recalibrated.json")
+    ind = load("independent_cohort_eval.json")
+    ho = load("unseen_load_holdout.json")["scenarios"]
+    checks = load("model_checks.json")
+    lofo = load("lofo_transformer_ssa_fixed_5seed_summary.json")["modes"]
+    with (RESULTS_DIR / "independent_cohort_samples.csv").open(encoding="utf-8") as stream:
+        samples = list(csv.DictReader(stream))
+    with (RESULTS_DIR / "paired_ratio_load_only.csv").open(encoding="utf-8") as stream:
+        pairs = list(csv.DictReader(stream))
+
+    key = "0.15dB_0.75deg"
+    ssa, heur = abl["tf_physics_ssa_fixed_load"], abl["tf_heuristic"]
+    f1_ssa, f1_heur = _score(ssa["zero_p975_f1"]["mean"]), _score(heur["zero_p975_f1"]["mean"])
+    uni = det["ssa_residual_uniform"]
+    f1_uni, ap_uni = _score(uni["zero_p975_f1"]), _score(uni["auc_pr_pi05"])
+    noisy, recal = ns["frozen"]["carla_transformer_ssa"][key], ns["recalibrated"]["carla_transformer_ssa"][key]
+    ap_uni_noisy = _score(ns["frozen"]["ssa_residual_uniform"][key]["auc_pr_pi05"])
+    fp_noisy = _pct(noisy["fp_p975"]["mean"])
+    fp_uni = ns["frozen"]["ssa_residual_uniform"][key]["fp_p975"]
+    clean = ind["clean_frozen"]["carla_transformer_ssa"]["inband_inrange"]
+    tpr, fpr = clean["recall_frozen"]["mean"], clean["fpr_frozen"]["mean"]
+    rec_ind, fpr_ind = _pct(100 * tpr), _pct(100 * fpr)
+    ppv = 0.05 * tpr / (0.05 * tpr + 0.95 * fpr)
+    ind_uni = ind["clean_frozen"]["ssa_residual_uniform"]["inband_inrange"]
+    ppv_uni = 0.05 * ind_uni["recall_frozen"] / (0.05 * ind_uni["recall_frozen"] + 0.95 * ind_uni["fpr_frozen"])
+    noisy_ind = ind["noisy015_recalibrated"]
+    interp = ho["interpolation_excl_3p5_5p5"]["detectors"]["carla_transformer_ssa"]["unseen_clean"]
+    extrap = ho["extrapolation_2p5_6p5"]["detectors"]["carla_transformer_ssa"]["unseen_clean"]
+    fpr_interp = _pct(100 * interp["fpr_p975"]["mean"])
+    err, damp = checks["model_error"], checks["damping_ratio"]
+    fit, size = checks["fit_with_and_without_last_two_points"], checks["fault_size_by_load"]
+    neg = checks["negative_size"]
+
+    def median_pair(column: str) -> float:
+        return 100 * median(float(r[column]) for r in pairs)
+
+    def by_load(stratum: str, low: float, high: float) -> float:
+        values = [
+            float(r["tf_ssa_detect_rate"]) for r in samples
+            if r["stratum"] == stratum and low <= float(r["load_ohm"]) < high
+        ]
+        return sum(values) / len(values)
+
+    low_tpr, low_fpr = by_load("inband_single", 2, 4), by_load("healthy_inrange", 2, 4)
+    low_ppv = 0.05 * low_tpr / (0.05 * low_tpr + 0.95 * low_fpr)
+    if fp_uni != 100:
+        raise ValueError(f"'Every healthy sweep' no longer holds for uniform fitting: {fp_uni}")
+    if not 0.30 < ppv < 0.37:
+        raise ValueError(f"'Two in three alarms false' no longer holds: PPV={ppv:.3f}")
+    if not 0.15 < low_ppv < 0.25:
+        raise ValueError(f"'Four in five alarms false' no longer holds: PPV={low_ppv:.3f}")
+
+    tex, hl, cl = "main.tex", "HIGHLIGHTS.md", "COVER_LETTER.md"
+    return [
+        (tex, "abstract F1 gain", f"raised mean F1 from {f1_heur} to {f1_ssa}"),
+        (tex, "abstract fitting F1", f"better on clean data (F1 of {f1_uni})"),
+        (tex, "abstract noisy FP", f"the learned detector {fp_noisy}\\%"),
+        (tex, "abstract cohort", f"found {rec_ind}\\% of isolated in-band faults and flagged {fpr_ind}\\% of healthy sweeps"),
+        (tex, "abstract load gap", f"raised false alarms to {fpr_interp}\\%"),
+        (tex, "damping", f"damping ratio from ${_score(damp['2ohm'])}$ to ${_score(damp['8ohm'])}$, a factor of ${damp['2ohm'] / damp['8ohm']:.1f}$"),
+        (tex, "model error", f"800 variable-load sweeps is ${_err(err['full_band_pct'])}\\%$"),
+        (tex, "ideal static gain", f"gives ${_pct(err['ideal_static_gain_pct'])}\\%$; and removing all losses gives ${_pct(err['all_losses_removed_pct'])}\\%$"),
+        (tex, "high-frequency error", f"median error is ${_pct(err['band_20_50khz_pct'])}\\%$, and it reaches ${_pct(err['last_two_pct'][0])}\\%$ and ${_pct(err['last_two_pct'][1])}\\%$"),
+        (tex, "low-frequency switch fault", f"falls from ${_pct(size['Rds_1_2ohm']['dc_100_400hz_pct'])}\\%$ at $2\\,\\Omega$ to ${_err(size['Rds_1_8ohm']['dc_100_400hz_pct'])}\\%$ at $8\\,\\Omega$, whereas over the full sweep it rises from ${_pct(size['Rds_1_2ohm']['full_sweep_pct'])}\\%$ to ${_pct(size['Rds_1_8ohm']['full_sweep_pct'])}\\%$"),
+        (tex, "negative size", f"median is ${neg['heuristic']['median']:.1f}$ for the heuristic operations and ${neg['ssa_ratio']['median']:.1f}$ for the SSA ratios, but the 95th percentiles are ${neg['heuristic']['p95']:.0f}$ and ${neg['ssa_ratio']['p95']:.0f}$"),
+        (tex, "results F1 gain", f"raises mean $\\Fmain$ from ${f1_heur}$ to ${f1_ssa}$"),
+        (tex, "ESR recall gain", f"from ${_pct(100 * heur['recall_esrc_single']['mean'])}\\%$ to ${_pct(100 * ssa['recall_esrc_single']['mean'])}\\%$ for $\\mathrm{{ESR}}_C$ and from ${_pct(100 * heur['recall_esrl_single']['mean'])}\\%$ to ${_pct(100 * ssa['recall_esrl_single']['mean'])}\\%$ for $\\mathrm{{ESR}}_L$"),
+        (tex, "pair errors", f"median error of ${_pct(median_pair('nom_ratio_rel_fault_l2'))}\\%$. Knowing the load reduces the error to ${_pct(median_pair('load_only_rel_fault_l2'))}\\%$, and knowing the component values as well reduces it to ${_err(median_pair('known_load_rel_fault_l2'))}\\%$"),
+        (tex, "fitting F1 and switch recall", f"reaches $\\Fmain = {f1_uni}$, detects every isolated ESR fault and finds ${_pct(100 * uni['recall_rds1_single'])}\\%$"),
+        (tex, "noisy network", f"flags ${fp_noisy}$ per 100 and keeps $\\Fmain = {_score(noisy['zero_p975_f1']['mean'])}$"),
+        (tex, "noisy AP", f"falls from ${ap_uni}$ to ${ap_uni_noisy}$, whereas the recalibrated network retains ${_score(recal['auc_pr_pi05']['mean'])}$"),
+        (tex, "last two points", f"account for ${_pct(fit['healthy_rms_101']['last_two_share_healthy_pct'])}\\%$ of the squared residual"),
+        (tex, "without last two points", f"from {fit['healthy_rms_101']['fp_frozen_015db']} to {fit['healthy_rms_99']['fp_frozen_015db']} per 100"),
+        (tex, "cohort rates", f"finds ${rec_ind}\\%$ of the isolated in-band faults and flags ${fpr_ind}\\%$ of healthy sweeps"),
+        (tex, "cohort fitting PPV", f"(${_pct(100 * ppv_uni)}\\%$ of alarms correct)"),
+        (tex, "cohort noisy F1", f"(${_score(noisy_ind['carla_transformer_ssa']['inband_inrange']['f1_frozen']['mean'])}$ versus ${_score(noisy_ind['ssa_residual_uniform']['inband_inrange']['f1_frozen'])}$; Table"),
+        (tex, "low-load false alarms", f"flags about ${round(100 * low_fpr, -1):.0f}\\%$ of healthy sweeps, so around four in five"),
+        (tex, "unseen loads", f"flags ${fpr_interp}\\%$ of healthy sweeps in that interval, and when the extremes are withheld, ${_pct(100 * extrap['fpr_p975']['mean'])}\\%$"),
+        (tex, "unseen AP", f"($\\AP$ of ${_score(interp['auc_pr_pi05']['mean'])}$ and ${_score(extrap['auc_pr_pi05']['mean'])}$"),
+        (tex, "guard band", f"the network detects ${_pct(100 * ind['clean_frozen']['carla_transformer_ssa']['intermediate_guardband']['recall_frozen']['mean'])}\\%$ of cases"),
+        (tex, "LOFO worst runs", f"drops to ${_pct(100 * min(lofo['Esr_C']['lofo_zero_p975_recall_single']['values']))}\\%$ ($\\mathrm{{ESR}}_C$) or ${_pct(100 * min(lofo['Esr_L']['lofo_zero_p975_recall_single']['values']))}\\%$ ($\\mathrm{{ESR}}_L$)"),
+        (hl, "F1 gain", f"from {f1_heur} to {f1_ssa}"),
+        (hl, "noisy FP", f"{fp_noisy}%"),
+        (hl, "load gap", f"{fpr_interp}%"),
+        (cl, "F1 gain", f"from {f1_heur} to {f1_ssa}"),
+        (cl, "fitting F1", f"F1 of {f1_uni}"),
+        (cl, "noisy FP", f"{fp_noisy}%"),
+        (cl, "cohort", f"{rec_ind}% of isolated in-band faults and flags {fpr_ind}% of healthy sweeps"),
+        (cl, "load gap", f"{fpr_interp}%"),
+    ]
+
+
+def check_statements(documents: Dict[str, str], statements: List[Tuple[str, str, str]]) -> List[str]:
+    """Require each verified sentence fragment, ignoring line breaks."""
+    flat = {name: " ".join(text.split()) for name, text in documents.items()}
+    return [
+        f"{name}: verified statement '{label}' not found: {fragment}"
+        for name, label, fragment in statements
+        if " ".join(fragment.split()) not in flat.get(name, "")
+    ]
+
+
+def check_score_precision(documents: Dict[str, str]) -> List[str]:
+    """Reject 0.xxx values with three or more decimals outside the allowed contexts.
+
+    Allowed: percent errors below 1% (two significant figures), the p-value, metric
+    subscripts and physical quantities with units.
+    """
+    errors = []
+    for name, text in documents.items():
+        for match in re.finditer(r"(?<![\d.])0\.\d{3,}(?!\d)", text):
+            value = match.group(0)
+            before, after = text[max(0, match.start() - 12) : match.start()], text[match.end() : match.end() + 4]
+            is_p = value == "0.002" and re.search(r"p\s*=\s*\$?$", before)
+            is_small = float(value) < 0.1 and (after.startswith((r"\%", "%")) or name == "tables")
+            is_symbol = before.endswith("_{")  # subscript of a metric name
+            is_quantity = after.startswith("\\,\\")  # value with a physical unit
+            if not (is_p or is_small or is_symbol or is_quantity or before.endswith("$<$")):
+                errors.append(f"{name}: over-precise value {value} near '...{before}{value}{after}'")
+    return errors
 
 
 def run_audit() -> List[str]:
@@ -104,47 +271,20 @@ def run_audit() -> List[str]:
     if re.search(r"Appendix~\s*\\ref\{sec:appendix\}", tex):
         errors.append("Found 'Appendix~\\ref{sec:appendix}' which renders as 'Appendix Appendix A' in elsarticle")
 
-    # 6. Spot-check headline numbers against persisted JSON artifacts
-    abl = json.loads((RESULTS_DIR / "ablation_transformer_10seed_zero_label.json").read_text())
-    bench = json.loads((RESULTS_DIR / "physical_residual_and_benchmark_full.json").read_text())
-    ns = json.loads((RESULTS_DIR / "fra_noise_frozen_vs_recalibrated.json").read_text())
-    pa = json.loads((RESULTS_DIR / "paired_ratio_audit_summary.json").read_text())
-    ind = json.loads((RESULTS_DIR / "independent_cohort_eval.json").read_text())
-    ho = json.loads((RESULTS_DIR / "unseen_load_holdout.json").read_text())
-
-    ext = ho["scenarios"]["extrapolation_2p5_6p5"]["detectors"]
-    interp = ho["scenarios"]["interpolation_excl_3p5_5p5"]["detectors"]
-
-    checks = [
-        ("SSA-TF F1", f"{abl['regimes']['tf_physics_ssa_fixed_load']['zero_p975_f1']['mean']:.4f}"),
-        ("Heuristic F1", f"{abl['regimes']['tf_heuristic']['zero_p975_f1']['mean']:.4f}"),
-        ("Ledoit-Wolf F1", f"{bench['detectors']['mahalanobis_lw']['zero_p975_f1']:.4f}"),
-        ("SSA-res uniform F1", f"{bench['detectors']['ssa_residual_uniform']['zero_p975_f1']:.4f}"),
-        ("SSA-res healthy_rms F1", f"{bench['detectors']['ssa_residual_healthy_rms']['zero_p975_f1']:.4f}"),
-        ("TF frozen 0.15 dB F1", f"{ns['frozen']['carla_transformer_ssa']['0.15dB_0.75deg']['zero_p975_f1']['mean']:.4f}"),
-        ("TF frozen 0.15 dB AP05", f"{ns['frozen']['carla_transformer_ssa']['0.15dB_0.75deg']['auc_pr_pi05']['mean']:.4f}"),
-        ("SSA-res uniform 0.15 dB AP05", f"{ns['frozen']['ssa_residual_uniform']['0.15dB_0.75deg']['auc_pr_pi05']:.4f}"),
-        ("Paired Cout=0.70 2ohm", f"{pa['cout070_nominal_psim'][0]['nom_ratio_rel_fault_l2']*100:.2f}"),
-        ("Paired Cout=0.70 8ohm", f"{pa['cout070_nominal_psim'][2]['nom_ratio_rel_fault_l2']*100:.2f}"),
-        ("Independent TF clean F1", f"{ind['clean_frozen']['carla_transformer_ssa']['inband_inrange']['f1_frozen']['mean']:.4f}"),
-        ("Independent TF 0.15 dB recal F1", f"{ind['noisy015_recalibrated']['carla_transformer_ssa']['inband_inrange']['f1_frozen']['mean']:.4f}"),
-        ("Independent SSA-unif clean F1", f"{ind['clean_frozen']['ssa_residual_uniform']['inband_inrange']['f1_frozen']:.4f}"),
-        ("Holdout extrap TF clean AP05", f"{ext['carla_transformer_ssa']['unseen_clean']['auc_pr_pi05']['mean']:.4f}"),
-        ("Holdout extrap TF noisy AP05", f"{ext['carla_transformer_ssa']['unseen_noisy015_recalibrated']['auc_pr_pi05']['mean']:.4f}"),
-        ("Holdout extrap Heur clean AP05", f"{ext['carla_transformer_heuristic']['unseen_clean']['auc_pr_pi05']['mean']:.4f}"),
-        ("Holdout interp TF clean AP05", f"{interp['carla_transformer_ssa']['unseen_clean']['auc_pr_pi05']['mean']:.4f}"),
-        ("Holdout interp TF noisy AP05", f"{interp['carla_transformer_ssa']['unseen_noisy015_recalibrated']['auc_pr_pi05']['mean']:.4f}"),
-        ("Holdout interp Heur clean AP05", f"{interp['carla_transformer_heuristic']['unseen_clean']['auc_pr_pi05']['mean']:.4f}"),
-    ]
-    # Headline numbers must appear verbatim in the prose or in a generated table.
+    # 6. Every number printed in the paper must be the rounded archived result.
     table_text = "".join(
         (PAPER_DIR / rel).read_text(encoding="utf-8")
         for rel in re.findall(r"\\input\{(tables/[^}]+)\}", tex)
         if (PAPER_DIR / rel).exists()
     )
-    for label, val in checks:
-        if val not in tex and val not in table_text:
-            errors.append(f"Expected verified figure {label}={val} not found in main.tex or its tables")
+    errors.extend(check_tables_match_generator(PAPER_DIR))
+    documents = {
+        name: (PAPER_DIR / name).read_text(encoding="utf-8") if (PAPER_DIR / name).exists() else ""
+        for name in ("main.tex", "HIGHLIGHTS.md", "COVER_LETTER.md")
+    }
+    statements = expected_statements()
+    errors.extend(check_statements(documents, statements))
+    errors.extend(check_score_precision({**documents, "tables": table_text}))
 
     # 7. Reader-facing text must not leak code identifiers, folder names or seeds.
     clutter = re.compile(r"dataset\\?_0\d|\\texttt\{|p97\.5|healthy\\?_rms|SW\\?_Mosfet|seeds? 2000\d\d|psimapipy|\.tar\.gz")
