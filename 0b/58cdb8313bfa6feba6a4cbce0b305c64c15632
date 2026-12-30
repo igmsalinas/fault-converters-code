@@ -1,0 +1,33 @@
+.gitignore
+  s_60d3e97ae22965::t_1b6b3931a91fc5 29-31
+docs/MLWA_COMMENT_STUDIES.md
+  s_60d3e97ae22965::t_3c2bc8d94980b9 1-139
+papers/results/mlwa_study_dataset02/matched_negative_design_check.json
+  s_60d3e97ae22965::t_eda5ea07b4f11f 1-66
+scripts/mlwa_comment_studies.py
+  s_60d3e97ae22965::t_94428dd3de20e7 1-290
+scripts/run_matched_negative_control.py
+  s_60d3e97ae22965::t_387f6a2c2c70df 1-222
+scripts/run_reserved_calibration.py
+  s_60d3e97ae22965::t_1fe8a1a84aa010 1-305
+src/data/matched_perturbation.py
+  s_60d3e97ae22965::t_a4ffd963f40585 1-126
+tests/evaluation/test_mlwa_comment_studies.py
+  s_60d3e97ae22965::t_4be0a5f70ecc87 1-179
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "0b58cdb8313bfa6feba6a4cbce0b305c64c15632",
+  "prompts": {},
+  "sessions": {
+    "s_60d3e97ae22965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26f59183-cbeb-4c4d-a410-9d0d22a93fd5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ignacio Martin Salinas <ignaciomartinsalinas@gmail.com>"
+    }
+  }
+}
