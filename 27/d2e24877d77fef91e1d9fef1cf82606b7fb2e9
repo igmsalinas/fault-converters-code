@@ -1,0 +1,39 @@
+docs/MLWA_COMMENT_STUDIES.md
+  s_60d3e97ae22965::t_479c035fbb0ef2 137,140-155
+papers/results/mlwa_study_dataset02/repeated_noise_additions.json
+  s_60d3e97ae22965::t_c212e95eb8aa7b 1-909
+scripts/audit_mlwa_submission.py
+  s_60d3e97ae22965::t_85e0488301ad35 84,91-92,96-116,178-181,187-192
+scripts/generate_mlwa_submission_artifacts.py
+  s_60d3e97ae22965::t_ed88707dd3894d 150-219,743,886,1047,1076,1106,1113,1184,1186,1358-1398,1524,1527,1529,1536,1588,1690-1733,1741-1742,1823
+scripts/summarize_repeated_noise_additions.py
+  s_60d3e97ae22965::t_b5026dbdd11d98 1-112
+tests/evaluation/test_mlwa_comment_studies.py
+  s_60d3e97ae22965::t_66ed9150bbadd5 180-236
+tests/evaluation/test_mlwa_revision_tables.py
+  s_60d3e97ae22965::t_9c60f8e9faffe7 105,107-111
+papers/results/mlwa_study_dataset02/repeated_noise.csv
+  s_60d3e97ae22965::t_7cb85c0972bc80 1-6721
+papers/results/mlwa_study_dataset02/repeated_noise.json
+  s_60d3e97ae22965::t_00a40d19f3be2a 1-5533
+papers/results/mlwa_study_dataset02/reserved_calibration.csv
+  s_60d3e97ae22965::t_610e530cd8ca76 1-301
+papers/results/mlwa_study_dataset02/reserved_calibration.json
+  s_60d3e97ae22965::t_044982642a7506 1-2344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "27d2e24877d77fef91e1d9fef1cf82606b7fb2e9",
+  "prompts": {},
+  "sessions": {
+    "s_60d3e97ae22965": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "26f59183-cbeb-4c4d-a410-9d0d22a93fd5",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ignacio Martin Salinas <ignaciomartinsalinas@gmail.com>"
+    }
+  }
+}
