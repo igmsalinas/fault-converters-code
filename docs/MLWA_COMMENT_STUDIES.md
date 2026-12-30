@@ -134,6 +134,22 @@ and 0.943 here, the same to two decimals. Within each study all figures come fro
 
 ## Deviations
 
-None so far. Before this commit, a short end-to-end run (one training epoch, two splits) was
+No change to the design. Before the first commit of this file, a short end-to-end run (one training epoch, two splits) was
 made to check the code; its output for the Ledoit-Wolf comparator on two splits was displayed.
 Nothing in the design was changed after it.
+
+Added after the results, with the same noise bank and saved scores and no new network
+(`scripts/summarize_repeated_noise_additions.py`): rank-8 PCA refitted on the noisy training
+sweeps, recall on the guard-band faults of the new units, and SD over seeds. They only fill
+columns and bands of existing tables and figures.
+
+## Outcomes
+
+- Study 1: |`D`| < 0.02 and p > 0.05, "no demonstrated advantage of the shape".
+- Study 2a: reserving the calibration sweeps does not lower false alarms by 2 points on either
+  set (they are slightly higher); the 95th percentile exceeds 5% on the benchmark; the excess
+  below 4 ohm appears on the independent units only.
+- Study 2b: every network flags fewer healthy sweeps than uniform fitting in all 30
+  realizations of every level. Of 252 archived single-realization values, 18 lie outside the
+  range of the 30, all close to its limits (most in the comparators); none changes a conclusion.
+  The paper uses the means of the 30.

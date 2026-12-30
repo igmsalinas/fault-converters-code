@@ -102,12 +102,13 @@ def test_table08_operating_points_full_expected_matrix(generated_tables):
     blocks = _parse_tabular_blocks(tex8)
     assert len(blocks) == 2
     global_rows, load_rows = blocks
+    # 0.15 dB columns: means over 30 noise realizations, recomputed from repeated_noise.csv.
     expected_global = [
-        [r"\textbf{SSA-ratio Transformer (10 seeds)}", "90", "2.7", "64", "91", "6.1", "44", "71", "78", "8.3", "33"],
-        ["Mahalanobis (Ledoit--Wolf)", "83", "3.0", "59", "100", "100", "5.0", "38", "61", "7.0", "32"],
-        [r"PCA (99\% var., $d=4$)", "60", "2.0", "61", "61", "5.0", "39", "45", "43", "5.0", "31"],
-        [r"SSA residual (uniform $L_2$)", "96", "6.0", "46", "100", "100", "5.0", "31", "88", "3.0", "61"],
-        ["SSA residual (healthy RMS)", "77", "4.0", "50", "77", "5.0", "45", "57", "56", "2.0", "60"],
+        [r"\textbf{SSA-ratio Transformer (10 seeds)}", "90", "2.7", "64", "91", "6.4", "43", "59", "78", "8.3", "33"],
+        ["Mahalanobis (Ledoit--Wolf)", "83", "3.0", "59", "100", "100", "5.0", "43", "61", "7.0", "32"],
+        [r"PCA (99\% var., $d=4$)", "60", "2.0", "61", "61", "3.5", "48", "52", "43", "5.0", "31"],
+        [r"SSA residual (uniform $L_2$)", "96", "6.0", "46", "100", "100", "5.0", "53", "88", "3.0", "61"],
+        ["SSA residual (healthy RMS)", "77", "4.0", "50", "77", "5.0", "45", "49", "56", "2.0", "60"],
     ]
     # Healthy-RMS decisions were not archived per sweep, so that detector is omitted here.
     expected_load = [

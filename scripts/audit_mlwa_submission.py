@@ -81,18 +81,39 @@ def check_tables_match_generator(paper_dir: Path) -> List[str]:
 
 def expected_statements() -> List[Tuple[str, str, str]]:
     """Return (document, label, sentence fragment) triples built from archived results."""
-    from scripts.generate_mlwa_submission_artifacts import _err, _pct, _score
+    from scripts.generate_mlwa_submission_artifacts import _err, _load_independent_study, _load_noise_study, _pct, _score
 
     def load(name: str) -> Any:
         return json.loads((RESULTS_DIR / name).read_text())
 
     abl = load("ablation_transformer_10seed_zero_label.json")["regimes"]
     det = load("physical_residual_and_benchmark_full.json")["detectors"]
-    ns = load("fra_noise_frozen_vs_recalibrated.json")
-    ind = load("independent_cohort_eval.json")
+    ns = _load_noise_study()
+    ind = _load_independent_study()
     ho = load("unseen_load_holdout.json")["scenarios"]
     checks = load("model_checks.json")
     lofo = load("lofo_transformer_ssa_fixed_5seed_summary.json")["modes"]
+    control = load("matched_negative_control.json")["summary"]
+    calibration = load("reserved_calibration.json")["summary"]["transformer"]
+    main_cal, new_cal = calibration["benchmark"], calibration["new_units"]
+    load_gap = new_cal["reserved"]["low_minus_high_load"]
+    if min(new_cal["reserved"]["low_minus_high_by_split_pct"]) <= 0:
+        raise ValueError("'In all five splits' no longer holds for the low-load excess")
+    with (RESULTS_DIR / "repeated_noise.csv").open(encoding="utf-8") as stream:
+        noisy_fp: Dict[Tuple[str, str], Dict[str, List[float]]] = {}
+        for r in csv.DictReader(stream):
+            if r["sweeps"] == "benchmark" and r["protocol"] == "frozen":
+                cell = noisy_fp.setdefault((r["sigma_db"], r["repeat"]), {})
+                cell.setdefault(r["method"], []).append(float(r["false_alarms_pct"]))
+    if not all(max(x["transformer"]) < min(x["ssa_residual_uniform"]) for x in noisy_fp.values()):
+        raise ValueError("'In all 30 realizations' no longer holds for frozen false alarms")
+    arms, noisy_arms = control["benchmark/clean"]["arms"], control["benchmark/noisy_frozen"]["arms"]
+    contrast = control["benchmark/clean"]["paired"]["physical_minus_matched"]["f1"]
+    noisy_contrast = control["benchmark/noisy_frozen"]["paired"]["physical_minus_matched"]["false_alarms_pct"]
+    if _score(arms["physical"]["f1"]["mean"]) != _score(arms["matched"]["f1"]["mean"]):
+        raise ValueError("'The same mean F1' no longer holds for the size-matched negatives")
+    if not abs(contrast["mean_diff"]) < 0.01:
+        raise ValueError("'Paired difference below 0.01' no longer holds")
     with (RESULTS_DIR / "independent_cohort_samples.csv").open(encoding="utf-8") as stream:
         samples = list(csv.DictReader(stream))
     with (RESULTS_DIR / "paired_ratio_load_only.csv").open(encoding="utf-8") as stream:
@@ -154,11 +175,21 @@ def expected_statements() -> List[Tuple[str, str, str]]:
         (tex, "low-frequency switch fault", f"falls from ${_pct(size['Rds_1_2ohm']['dc_100_400hz_pct'])}\\%$ at $2\\,\\Omega$ to ${_err(size['Rds_1_8ohm']['dc_100_400hz_pct'])}\\%$ at $8\\,\\Omega$, whereas over the full sweep it rises from ${_pct(size['Rds_1_2ohm']['full_sweep_pct'])}\\%$ to ${_pct(size['Rds_1_8ohm']['full_sweep_pct'])}\\%$"),
         (tex, "negative size", f"median is ${neg['heuristic']['median']:.1f}$ for the heuristic operations and ${neg['ssa_ratio']['median']:.1f}$ for the SSA ratios, but the 95th percentiles are ${neg['heuristic']['p95']:.0f}$ and ${neg['ssa_ratio']['p95']:.0f}$"),
         (tex, "results F1 gain", f"raises mean $\\Fmain$ from ${f1_heur}$ to ${f1_ssa}$"),
+        (tex, "matched negatives", f"(${_score(arms['matched']['f1']['mean'])}$; paired difference below $0.01$, $p = {_score(contrast['p_value_two_sided'])}$)"),
+        (tex, "matched worst seed", f"fell to $\\Fmain = {_score(min(arms['matched']['f1']['values']))}$"),
+        (tex, "physical worst seed", f"stayed at ${_score(min(arms['physical']['f1']['values']))}$"),
+        (tex, "matched noisy false alarms", f"(${_pct(noisy_arms['matched']['false_alarms_pct']['mean'])}$ versus ${_pct(noisy_arms['physical']['false_alarms_pct']['mean'])}$ per 100, $p = {noisy_contrast['p_value_two_sided']:.3f}$)"),
         (tex, "ESR recall gain", f"from ${_pct(100 * heur['recall_esrc_single']['mean'])}\\%$ to ${_pct(100 * ssa['recall_esrc_single']['mean'])}\\%$ for $\\mathrm{{ESR}}_C$ and from ${_pct(100 * heur['recall_esrl_single']['mean'])}\\%$ to ${_pct(100 * ssa['recall_esrl_single']['mean'])}\\%$ for $\\mathrm{{ESR}}_L$"),
         (tex, "pair errors", f"median error of ${_pct(median_pair('nom_ratio_rel_fault_l2'))}\\%$. Knowing the load reduces the error to ${_pct(median_pair('load_only_rel_fault_l2'))}\\%$, and knowing the component values as well reduces it to ${_err(median_pair('known_load_rel_fault_l2'))}\\%$"),
         (tex, "fitting F1 and switch recall", f"reaches $\\Fmain = {f1_uni}$, detects every isolated ESR fault and finds ${_pct(100 * uni['recall_rds1_single'])}\\%$"),
         (tex, "noisy network", f"flags ${fp_noisy}$ per 100 and keeps $\\Fmain = {_score(noisy['zero_p975_f1']['mean'])}$"),
         (tex, "noisy AP", f"falls from ${ap_uni}$ to ${ap_uni_noisy}$, whereas the recalibrated network retains ${_score(recal['auc_pr_pi05']['mean'])}$"),
+        (tex, "stronger noise", f"flags ${_pct(ns['frozen']['carla_transformer_ssa']['0.25dB_1.25deg']['fp_p975']['mean'])}$ per 100 at $0.25\\,\\mathrm{{dB}}$ and ${_pct(ns['frozen']['carla_transformer_ssa']['0.40dB_2.00deg']['fp_p975']['mean'])}$ at"),
+        (tex, "quiet comparators", f"flag only ${_pct(ns['frozen']['pca_var99'][key]['fp_p975'])}$ and ${_pct(ns['frozen']['ssa_residual_healthy_rms'][key]['fp_p975'])}$ healthy sweeps"),
+        (tex, "low-load excess", f"mean difference of ${_pct(load_gap['difference_pct'])}$ points between the two intervals ($95\\%$ interval over sweeps, ${_pct(load_gap['ci_low_pct'])}$--${_pct(load_gap['ci_high_pct'])}$)"),
+        (tex, "reserved versus reused", f"they were ${_pct(main_cal['reserved']['false_alarms_pct']['mean'])}\\%$ with reserved sweeps and ${_pct(main_cal['reused']['false_alarms_pct']['mean'])}\\%$ with reused ones on the main test set, and ${_pct(new_cal['reserved']['false_alarms_pct']['mean'])}\\%$ and ${_pct(new_cal['reused']['false_alarms_pct']['mean'])}\\%$"),
+        (tex, "threshold spread", f"varied by ${_pct(calibration['threshold']['reserved_cv_pct'])}\\%$ between runs"),
+        (tex, "false-alarm range", f"ranged from ${_pct(main_cal['reserved']['false_alarms_pct']['p05'])}$ to ${_pct(main_cal['reserved']['false_alarms_pct']['p95'])}\\%$"),
         (tex, "last two points", f"account for ${_pct(fit['healthy_rms_101']['last_two_share_healthy_pct'])}\\%$ of the squared residual"),
         (tex, "without last two points", f"from {fit['healthy_rms_101']['fp_frozen_015db']} to {fit['healthy_rms_99']['fp_frozen_015db']} per 100"),
         (tex, "cohort rates", f"finds ${rec_ind}\\%$ of the isolated in-band faults and flags ${fpr_ind}\\%$ of healthy sweeps"),

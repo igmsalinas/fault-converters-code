@@ -147,6 +147,76 @@ def _load_json(filename: str) -> Dict[str, Any]:
     return json.loads((RESULTS_DIR / filename).read_text(encoding="utf-8"))
 
 
+def _overlay(archived: Any, mean: float, sd: Any = None) -> Any:
+    """Replace a single-realization value, keeping the shape of the archived entry."""
+    if isinstance(archived, dict):
+        return {"mean": mean, "sample_std": sd}
+    return mean
+
+
+def _load_noise_study() -> Dict[str, Any]:
+    """Noise study with every noisy value replaced by its mean over the repeated realizations.
+
+    Clean values stay as archived. Detectors without repeated noise are dropped, so that
+    single-realization values cannot reach the paper.
+    """
+    study = _load_json("fra_noise_frozen_vs_recalibrated.json")
+    repeated = _load_json("repeated_noise.json")["summary"]["benchmark"]
+    extra = _load_json("repeated_noise_additions.json")
+    by_seed = extra["network_by_seed"]["benchmark"]
+    names = {"zero_p975_f1": "f1", "auc_pr_pi05": "ap05", "zero_p975_recall": "recall",
+             "fp_p975": "false_alarms_pct", "fpr_p975": "false_alarms_pct"}
+    out: Dict[str, Any] = {"noise_levels": study["noise_levels"]}
+    for protocol in ("frozen", "recalibrated", "noisy_refit_recalibrated"):
+        out[protocol] = {}
+        for key, entries in study[protocol].items():
+            method = "transformer" if key == "carla_transformer_ssa" else key
+            if protocol == "noisy_refit_recalibrated":
+                if key != "pca_d8_noisyrefit":
+                    continue
+            elif method not in repeated[protocol]["0.15"]:
+                continue
+            out[protocol][key] = {}
+            for level in study["noise_levels"]:
+                sigma, archived = f"{level['sigma_db']:.2f}", entries[level["key"]]
+                if level["sigma_db"] == 0:
+                    out[protocol][key][level["key"]] = {k: archived[k] for k in names}
+                    continue
+                new = (extra["pca_d8_refit"][sigma] if protocol == "noisy_refit_recalibrated"
+                       else repeated[protocol][sigma][method])
+                cell = {}
+                for old, name in names.items():
+                    scale = 0.01 if old == "fpr_p975" else 1.0
+                    spread = by_seed[protocol][sigma].get(name, {}).get("sd_over_seeds") if method == "transformer" else None
+                    cell[old] = _overlay(archived[old], scale * new[name]["mean"],
+                                         None if spread is None else scale * spread)
+                out[protocol][key][level["key"]] = cell
+    return out
+
+
+def _load_independent_study() -> Dict[str, Any]:
+    """Evaluation on the new units, with 0.15 dB values averaged over the repeated realizations."""
+    study = _load_json("independent_cohort_eval.json")
+    repeated = _load_json("repeated_noise.json")["summary"]["new_units"]["recalibrated"]["0.15"]
+    guard = _load_json("repeated_noise_additions.json")["guard_band"]["recalibrated"]
+    noisy: Dict[str, Any] = {}
+    for key, archived in study["noisy015_recalibrated"].items():
+        method = "transformer" if key == "carla_transformer_ssa" else key
+        new, old = repeated[method], archived["inband_inrange"]
+        noisy[key] = {
+            "inband_inrange": {
+                "f1_frozen": _overlay(old["f1_frozen"], new["f1"]["mean"]),
+                "auc_pr_pi05": _overlay(old["auc_pr_pi05"], new["ap05"]["mean"]),
+                "per_mode": {m: {"recall_frozen": _overlay(v["recall_frozen"], new[f"recall_{m}"]["mean"])}
+                             for m, v in old["per_mode"].items()},
+            },
+            "intermediate_guardband": {
+                "recall_frozen": _overlay(archived["intermediate_guardband"]["recall_frozen"], guard[method]["all"]["mean"]),
+            },
+        }
+    return {"clean_frozen": study["clean_frozen"], "noisy015_recalibrated": noisy}
+
+
 def _load_csv(filename: str) -> List[Dict[str, str]]:
     with (RESULTS_DIR / filename).open("r", encoding="utf-8", newline="") as f:
         return list(csv.DictReader(f))
@@ -670,7 +740,7 @@ def build_fig05_lofo_and_encoders() -> None:
 # =============================================================================
 def build_fig06_noise_frozen_vs_recalibrated() -> None:
     pca_audit = _load_json("pca_subspace_fragility_audit.json")
-    ns = _load_json("fra_noise_frozen_vs_recalibrated.json")
+    ns = _load_noise_study()
 
     levels = ns["noise_levels"]
     sig_db = np.array([x["sigma_db"] for x in levels], dtype=np.float64)
@@ -813,7 +883,7 @@ def build_fig06_noise_frozen_vs_recalibrated() -> None:
 # FIGURE 7: Independent PSIM Cohort (Guard-Band vs In-Band) & Unseen-Load Holdout
 # =============================================================================
 def build_fig07_independent_and_holdout() -> None:
-    ind = _load_json("independent_cohort_eval.json")
+    ind = _load_independent_study()
     holdout_path = RESULTS_DIR / "unseen_load_holdout.json"
     if not holdout_path.exists():
         print("  [Skip fig07] unseen_load_holdout.json not ready yet.")
@@ -974,7 +1044,7 @@ def build_fig08_mechanistic_attribution() -> None:
 # =============================================================================
 def build_graphical_abstract() -> None:
     bench = _load_json("physical_residual_and_benchmark_full.json")
-    ns = _load_json("fra_noise_frozen_vs_recalibrated.json")
+    ns = _load_noise_study()
     abl = _load_json("ablation_transformer_10seed_zero_label.json")
     checks = _load_json("model_checks.json")
     raw_nn = bench["detectors"]["raw_knn5"]
@@ -1003,7 +1073,7 @@ def build_graphical_abstract() -> None:
     ax.text(17.5, 29.0, r"Synchronous Buck ($R_{\mathrm{out}} \in [2, 8]\,\Omega$)", fontsize=8.3, fontweight="bold", ha="center", color=INK)
     ax.text(17.5, 25.0, "Only healthy FRA sweeps\navailable; load unmeasured", fontsize=7.8, ha="center", color=MUTED)
     ax.add_patch(FancyBboxPatch((4.5, 13.5), 26.0, 8.2, boxstyle="round,pad=0.3", facecolor="white", edgecolor="#D5D8DC", lw=0.9))
-    ax.text(17.5, 19.3, "8.5 dB healthy resonance swing", fontsize=8.1, fontweight="bold", color=CRIMSON, ha="center")
+    ax.text(17.5, 19.3, "9.1 dB healthy resonance swing", fontsize=8.1, fontweight="bold", color=CRIMSON, ha="center")
     ax.text(17.5, 15.6, r"Masks subtle $\mathrm{ESR}_C, \mathrm{ESR}_L, R_{\mathrm{ds},1}$" + "\ndegradation in input space", fontsize=7.5, color=INK, ha="center")
     ax.text(17.5, 7.6, f"Classical and heuristic baselines:\nRaw 5-NN: {_pct(raw_nn['recall_esrc_single']*100)}% / {_pct(raw_nn['recall_esrl_single']*100)}% ESR recall\nHeuristic negatives: F1 = {_score(abl['regimes']['tf_heuristic']['zero_p975_f1']['mean'])}", fontsize=7.5, color=MUTED, ha="center")
 
@@ -1033,14 +1103,14 @@ def build_graphical_abstract() -> None:
     lw_ap_n = ns["frozen"]["mahalanobis_lw"]["0.15dB_0.75deg"]["auc_pr_pi05"]
     tf_fp_n = ns["frozen"]["carla_transformer_ssa"]["0.15dB_0.75deg"]["fp_p975"]["mean"]
 
-    ind = _load_json("independent_cohort_eval.json")
+    ind = _load_independent_study()
     tf_rec = ind["clean_frozen"]["carla_transformer_ssa"]["inband_inrange"]["recall_frozen"]["mean"] * 100.0
     tf_fpr = ind["clean_frozen"]["carla_transformer_ssa"]["inband_inrange"]["fpr_frozen"]["mean"] * 100.0
     heur_gain = abl["paired_tests"]["tf_physics_ssa_fixed_load_vs_tf_heuristic"]["zero_p975_f1"]["mean_diff"]
     bullets = [
         (
             f"F1 = {_score(tf_f1)} vs. {_score(heur_f1)} (heuristic)",
-            f"+{_score(heur_gain)} F1 across 10/10 paired seeds (p = {_pval(heur_test['p_value_two_sided'])})",
+            f"+{_score(heur_gain)} F1 across 10/10 paired seeds (p = {_pval(heur_test['p_value_two_sided'])});\nsize-matched random negatives: same mean F1",
             NAVY,
         ),
         (
@@ -1111,9 +1181,9 @@ def build_all_tables() -> None:
     lofo = _load_json("lofo_transformer_ssa_fixed_5seed_summary.json")
     enc = _load_json("encoder_comparison_ssa_fixed_summary.json")
     lat = _load_json("latent_controls_summary.json")
-    ns = _load_json("fra_noise_frozen_vs_recalibrated.json")
+    ns = _load_noise_study()
     pa = _load_json("paired_ratio_audit_summary.json")
-    ind = _load_json("independent_cohort_eval.json")
+    ind = _load_independent_study()
     ho_path = RESULTS_DIR / "unseen_load_holdout.json"
     ho = _load_json("unseen_load_holdout.json") if ho_path.exists() else None
 
@@ -1285,6 +1355,47 @@ Operating load & $R_{\mathrm{out}}$ & $4.0\,\Omega$ & $2.0\text{--}8.0\,\Omega$ 
     )
     _write_tex("table03_10seed_ablation.tex", t3)
 
+    # Size-matched control of the negative generators
+    study = _load_json("matched_negative_control.json")["summary"]
+    clean_c, noisy_c, units_c = (study[k]["arms"] for k in (
+        "benchmark/clean", "benchmark/noisy_frozen", "new_units/clean"))
+    m_rows = []
+    for arm, label in [
+        ("heuristic", "Heuristic"),
+        ("matched", "Matched smooth"),
+        ("physical", r"\textbf{SSA ratio}"),
+    ]:
+        c, n, u = clean_c[arm], noisy_c[arm], units_c[arm]
+        m_rows.append(
+            f"{label} & ${_score(c['f1']['mean'])} \\pm {_score(c['f1']['sample_std'])}$ & "
+            f"{_score(min(c['f1']['values']))} & {_score(c['ap05']['mean'])} & "
+            + " & ".join(f"${_pct_pm(100 * c[k]['mean'], 100 * c[k]['sample_std'])}$"
+                         for k in ("recall_Esr_C", "recall_Esr_L", "recall_Rds_1"))
+            + f" & {_pct(c['false_alarms_pct']['mean'])} & {_pct(n['false_alarms_pct']['mean'])} & "
+            f"{_score(u['f1']['mean'])} \\\\"
+        )
+    t3b = (
+        r"""
+\begin{table}[!htb]
+\centering
+\caption{Negative generators compared over ten new paired training runs. The matched smooth negatives have the same size, energy in five frequency bands and smoothness as the SSA-ratio negatives, but random shape. The runs of a seed share initial weights, healthy sweeps, benign variants and the stopping and threshold rules. Values are means over seeds ($\pm$ SD); FP is false positives per $100$ healthy test sweeps, clean and at $0.15\,\mathrm{dB}$/$0.75^\circ$ with the clean threshold (30 noise realizations). Per-mode columns give isolated-fault recall. $\Fmain$ is the F1 score at the 97.5th-percentile threshold, $\AP$ the average precision at $5\%$ prevalence, and SSA the state-space-averaged model.}
+\label{tab:matched_negatives}
+\scriptsize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+Negatives & $\Fmain$ & \shortstack{Worst\\seed} & $\AP$ & \shortstack{$\mathrm{ESR}_C$\\ (\%)} & \shortstack{$\mathrm{ESR}_L$\\ (\%)} & \shortstack{$R_{\mathrm{ds},1}$\\ (\%)} & \shortstack{FP\\clean} & \shortstack{FP\\0.15 dB} & \shortstack{$\Fmain$, inde-\\pendent units} \\
+\midrule
+"""
+        + "\n".join(m_rows)
+        + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+"""
+    )
+    _write_tex("table03b_matched_negatives.tex", t3b)
+
     # Table 4: LOFO generalization (promoted to main Results)
     lofo_rows = []
     for mk, mlbl in [
@@ -1410,19 +1521,19 @@ Omitted mode & $n$ & \shortstack{Held-out\\ROC-AUC} & \shortstack{Included\\reca
             f"${_score(tf_f['zero_p975_f1']['mean'])}$ ({_pct(tf_f['fp_p975']['mean'])}) & "
             f"${_score(tf_r['zero_p975_f1']['mean'])}$ ({_pct(tf_r['fp_p975']['mean'])}) & "
             f"${_score(tf_f['auc_pr_pi05']['mean'])}$ & "
-            f"{_score(su_f['zero_p975_f1'])} ({su_f['fp_p975']}) & "
+            f"{_score(su_f['zero_p975_f1'])} ({_pct(su_f['fp_p975'])}) & "
             f"{_score(su_r['zero_p975_f1'])} / {_score(su_f['auc_pr_pi05'])} & "
             f"{_score(sh_r['zero_p975_f1'])} & "
-            f"{_score(p8_r['zero_p975_f1'])} ({p8_f['fp_p975']}) & "
+            f"{_score(p8_r['zero_p975_f1'])} ({_pct(p8_f['fp_p975'])}) & "
             f"{_score(p8_nf['zero_p975_f1'])} & "
-            f"{_score(lw_r['zero_p975_f1'])} ({lw_f['fp_p975']}) \\\\"
+            f"{_score(lw_r['zero_p975_f1'])} ({_pct(lw_f['fp_p975'])}) \\\\"
         )
 
     t6 = (
         r"""
 \begin{table}[!t]
 \centering
-\caption{FRA measurement-noise sweep on the variable-load benchmark. \emph{Frozen}: clean reference bank and threshold applied unchanged to noisy test sweeps. \emph{Recalibrated}: threshold (and Transformer reference bank) recomputed on noisy healthy sweeps. Parentheses give false positives out of $100$ healthy sweeps; $100/100$ corresponds to the trivial all-positive $\mathrm{F1}=0.81$. TF denotes the SSA-ratio Transformer, SSA the state-space-averaged model, SSA-unif.\ the uniform-$L_2$ SSA residual, SSA-RMS the healthy-RMS-weighted SSA residual, PCA principal component analysis, PCA-8 the retrospective rank-8 PCA, LW Ledoit--Wolf Mahalanobis, Fr.\ FP frozen-threshold false positives per $100$ healthy sweeps, Recal./Froz.\ recalibrated/frozen, and $\AP$ the average precision at $5\%$ prevalence. The Transformer $\AP$ column is frozen; $\AP$ is threshold-free and is therefore identical for the frozen and recalibrated protocols of the residual detectors.}
+\caption{FRA measurement-noise sweep on the variable-load benchmark (means over 30 noise realizations, the same for every detector). \emph{Frozen}: clean reference bank and threshold applied unchanged to noisy test sweeps. \emph{Recalibrated}: threshold (and Transformer reference bank) recomputed on noisy healthy sweeps. Parentheses give false positives out of $100$ healthy sweeps; $100/100$ corresponds to the trivial all-positive $\mathrm{F1}=0.81$. TF denotes the SSA-ratio Transformer, SSA the state-space-averaged model, SSA-unif.\ the uniform-$L_2$ SSA residual, SSA-RMS the healthy-RMS-weighted SSA residual, PCA principal component analysis, PCA-8 the retrospective rank-8 PCA, LW Ledoit--Wolf Mahalanobis, Fr.\ FP frozen-threshold false positives per $100$ healthy sweeps, Recal./Froz.\ recalibrated/frozen, and $\AP$ the average precision at $5\%$ prevalence. The Transformer $\AP$ column is frozen; $\AP$ is threshold-free and is therefore identical for the frozen and recalibrated protocols of the residual detectors.}
 \label{tab:fra_noise_sweep}
 \scriptsize
 \setlength{\tabcolsep}{1.4pt}
@@ -1474,7 +1585,7 @@ Omitted mode & $n$ & \shortstack{Held-out\\ROC-AUC} & \shortstack{Included\\reca
         r"""
 \begin{table}[!htb]
 \centering
-\caption{Generalization to an independent cohort of fresh units. Detectors trained on the variable-load benchmark are applied with frozen thresholds and reference banks unchanged in the clean columns ($n=100$ healthy, $75$ in-band and $75$ guard-band faults); the $0.15\,\mathrm{dB}$ columns use thresholds and the Transformer reference bank recalibrated on noisy healthy sweeps. FPR denotes the false-positive rate, F1 the F1 score at the 97.5th-percentile threshold, $\mathrm{AP}_{0.05}$ the average precision at $5\%$ prevalence, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and matched FPR the empirical false-positive rate. Guard-band columns give recall at the frozen threshold (clean and $0.15\,\mathrm{dB}$ recalibrated) and at $5\%$ matched FPR (clean).}
+\caption{Generalization to an independent cohort of fresh units. Detectors trained on the variable-load benchmark are applied with frozen thresholds and reference banks unchanged in the clean columns ($n=100$ healthy, $75$ in-band and $75$ guard-band faults); the $0.15\,\mathrm{dB}$ columns use thresholds and the Transformer reference bank recalibrated on noisy healthy sweeps and are means over 30 noise realizations. FPR denotes the false-positive rate, F1 the F1 score at the 97.5th-percentile threshold, $\mathrm{AP}_{0.05}$ the average precision at $5\%$ prevalence, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and matched FPR the empirical false-positive rate. Guard-band columns give recall at the frozen threshold (clean and $0.15\,\mathrm{dB}$ recalibrated) and at $5\%$ matched FPR (clean).}
 \label{tab:independent_cohort}
 \scriptsize
 \setlength{\tabcolsep}{1.8pt}
@@ -1576,26 +1687,59 @@ Detector & FPR cl. & FPR rec. & F1 cl. & $\AP$ cl. & F1 rec. & $\AP$ rec. & FPR 
         )
         _write_tex("table07b_load_holdout.tex", t7b, resize=False)
 
+    # Reserved calibration
+    calibration = _load_json("reserved_calibration.json")["summary"]
+    t9_rows = []
+    for dk, dlbl in [
+        ("transformer", r"\textbf{SSA-ratio Transformer}"),
+        ("mahalanobis_lw", "Mahalanobis (Ledoit--Wolf)"),
+        ("pca_var99", r"PCA (99\% var.)"),
+        ("ssa_residual_uniform", r"SSA residual (uniform $L_2$)"),
+        ("ssa_residual_healthy_rms", "SSA residual (healthy RMS)"),
+    ]:
+        entry = calibration[dk]
+        cells = [_pct(entry["threshold"]["reserved_cv_pct"])]
+        for units in ("benchmark", "new_units"):
+            reserved, reused = entry[units]["reserved"], entry[units]["reused"]
+            fa = reserved["false_alarms_pct"]
+            cells += [_pct(reused["false_alarms_pct"]["mean"]), _pct(fa["mean"]),
+                      f"{_pct(fa['p05'])}--{_pct(fa['p95'])}",
+                      _pct(reserved["by_load"]["2-4"]["false_alarms_pct"]),
+                      _pct(reserved["by_load"]["4-8"]["false_alarms_pct"])]
+        t9_rows.append(f"{dlbl} & " + " & ".join(cells) + r" \\")
+    t9 = (
+        r"""
+\begin{table}[!htb]
+\centering
+\caption{Alarm thresholds set on reserved healthy sweeps. In each of five random splits, 200 healthy sweeps train the detector, 100 stop the training and 100 only calibrate the threshold; the Transformer is trained with ten seeds per split (50 networks). CV is the coefficient of variation of the reserved threshold over all runs. False alarms are given in percent of healthy sweeps: mean with the threshold reused from the stopping sweeps, mean with the reserved threshold, 5th--95th percentile over runs, and mean by load interval, the last two with the reserved threshold. With five runs, the range of the non-neural detectors is only indicative. SSA is the state-space-averaged model, PCA principal component analysis and RMS root mean square.}
+\label{tab:reserved_calibration}
+\scriptsize
+\setlength{\tabcolsep}{2.2pt}
+\begin{tabular}{@{}lccccccccccc@{}}
+\toprule
+ & & \multicolumn{5}{c}{Main test (\%)} & \multicolumn{5}{c}{Independent units (\%)} \\
+\cmidrule(lr){3-7}\cmidrule(lr){8-12}
+Detector & \shortstack{Threshold\\CV (\%)} & Reused & Reserved & Range & $2$--$4\,\Omega$ & $4$--$8\,\Omega$ & Reused & Reserved & Range & $2$--$4\,\Omega$ & $4$--$8\,\Omega$ \\
+\midrule
+"""
+        + "\n".join(t9_rows)
+        + r"""
+\bottomrule
+\end{tabular}
+\end{table}
+"""
+    )
+    _write_tex("table09_reserved_calibration.tex", t9)
+
     # Table 8: Operating points (sensitivity, false alarms, PPV) and independent healthy FA by load
-    noise_rows = _load_csv("fra_noise_frozen_vs_recalibrated.csv")
     ind_sample_rows = _load_csv("independent_cohort_samples.csv")
 
     def _mean_or_value(value: Any) -> float:
         return float(value["mean"]) if isinstance(value, dict) else float(value)
 
     def _noise_rate(detector_key: str, sigma_db: float, protocol: str, column: str) -> float:
-        sub = [
-            r
-            for r in noise_rows
-            if r["detector_key"] == detector_key
-            and abs(float(r["sigma_db"]) - sigma_db) < 1e-9
-            and r["protocol"] == protocol
-        ]
-        if not sub:
-            raise ValueError(
-                f"No noise rows for detector_key={detector_key!r}, sigma_db={sigma_db}, protocol={protocol!r}"
-            )
-        return float(np.mean([float(r[column]) for r in sub]))
+        level = next(x["key"] for x in ns["noise_levels"] if x["sigma_db"] == sigma_db)
+        return _mean_or_value(ns[protocol][detector_key][level][column])
 
     def _ppv(tpr: float, fpr: float) -> float:
         return 0.05 * tpr / (0.05 * tpr + 0.95 * fpr)
@@ -1676,7 +1820,7 @@ Detector & FPR cl. & FPR rec. & F1 cl. & $\AP$ cl. & F1 rec. & $\AP$ rec. & FPR 
         r"""
 \begin{table*}[!htb]
 \centering
-\caption{Operating points of five detectors at a hypothetical $5\%$ fault prevalence ($50$ faulty and $950$ healthy sweeps per $1{,}000$), computed from mean sensitivity and false-alarm rates; $\mathrm{PPV} = 0.05\,\mathrm{TPR}/(0.05\,\mathrm{TPR}+0.95\,\mathrm{FPR})$. Sens.\ is sensitivity (recall), FPR the false-positive (false-alarm) rate, PPV the positive predictive value, TPR the true-positive rate, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and recal.\ recalibrated on noisy healthy sweeps. No field data are used. (a) Global operating points; independent-cohort columns use clean frozen thresholds. (b) Exploratory rates by load interval on the independent cohort, with PPV assuming the same $5\%$ prevalence within each interval; the healthy-RMS SSA residual is omitted because its per-sweep decisions were not archived. Clean main-test values come from the noise-study evaluation pass (see the note to Table~\ref{tab:variable_load_benchmark}).}
+\caption{Operating points of five detectors at a hypothetical $5\%$ fault prevalence ($50$ faulty and $950$ healthy sweeps per $1{,}000$), computed from mean sensitivity and false-alarm rates; $\mathrm{PPV} = 0.05\,\mathrm{TPR}/(0.05\,\mathrm{TPR}+0.95\,\mathrm{FPR})$. Sens.\ is sensitivity (recall), FPR the false-positive (false-alarm) rate, PPV the positive predictive value, TPR the true-positive rate, SSA the state-space-averaged model, PCA principal component analysis, RMS root mean square, and recal.\ recalibrated on noisy healthy sweeps. No field data are used. Values at $0.15\,\mathrm{dB}$ are means over 30 noise realizations. (a) Global operating points; independent-cohort columns use clean frozen thresholds. (b) Exploratory rates by load interval on the independent cohort, with PPV assuming the same $5\%$ prevalence within each interval; the healthy-RMS SSA residual is omitted because its per-sweep decisions were not archived. Clean main-test values come from the noise-study evaluation pass (see the note to Table~\ref{tab:variable_load_benchmark}).}
 \label{tab:operating_points}
 \footnotesize
 \setlength{\tabcolsep}{3.0pt}

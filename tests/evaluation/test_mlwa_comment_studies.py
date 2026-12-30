@@ -177,3 +177,60 @@ def test_train_network_pairs_arms_and_reloads(world, tmp_path):
     again = S.train_network("matched", 7, train_x, stop_x, F, scaler, out["matched"], epochs=2)
     assert prov_file.stat().st_mtime_ns == mtime
     np.testing.assert_allclose(S.embed(again, x), S.embed(loaded, x), atol=1e-5)
+
+
+# ------------------------------------------------- 9. noisy values shown in the paper
+def test_paper_uses_repeated_noise_and_keeps_archived_clean_values(tmp_path, monkeypatch):
+    from scripts import generate_mlwa_submission_artifacts as G
+
+    names = ("zero_p975_f1", "auc_pr_pi05", "zero_p975_recall", "fp_p975", "fpr_p975")
+    net = {n: {"mean": 0.1, "sample_std": 0.2} for n in names}
+    other = {n: 0.1 for n in names}
+    levels = [{"sigma_db": 0.0, "sigma_deg": 0.0, "key": "clean"}, {"sigma_db": 0.15, "sigma_deg": 0.75, "key": "n"}]
+    both = {"carla_transformer_ssa": {"clean": net, "n": net}, "pca_var99": {"clean": other, "n": other},
+            "pca_d10_retro": {"clean": other, "n": other}}
+    new = {m: {"mean": v} for m, v in (("f1", 0.9), ("ap05", 0.8), ("recall", 0.7), ("false_alarms_pct", 6.0))}
+    repeated = {"0.15": {"transformer": new, "pca_var99": new}}
+    seeds = {"0.15": {m: {"sd_over_seeds": 0.05} for m in ("f1", "ap05", "false_alarms_pct")}}
+    files = {
+        "fra_noise_frozen_vs_recalibrated.json": {
+            "noise_levels": levels, "frozen": both, "recalibrated": both,
+            "noisy_refit_recalibrated": {"pca_d8_noisyrefit": {"clean": other, "n": other}}},
+        "repeated_noise.json": {"summary": {"benchmark": {"frozen": repeated, "recalibrated": repeated}}},
+        "repeated_noise_additions.json": {
+            "pca_d8_refit": {"0.15": {**new, "f1": {"mean": 0.6}}},
+            "network_by_seed": {"benchmark": {"frozen": seeds, "recalibrated": seeds}}},
+    }
+    for name, payload in files.items():
+        (tmp_path / name).write_text(json.dumps(payload))
+    monkeypatch.setattr(G, "RESULTS_DIR", tmp_path)
+    ns = G._load_noise_study()
+    cell = ns["frozen"]["carla_transformer_ssa"]
+    assert cell["clean"]["zero_p975_f1"]["mean"] == 0.1
+    assert cell["n"]["zero_p975_f1"] == {"mean": 0.9, "sample_std": 0.05}
+    assert cell["n"]["fpr_p975"]["mean"] == pytest.approx(0.06)
+    assert ns["recalibrated"]["pca_var99"]["n"]["fp_p975"] == 6.0
+    assert ns["noisy_refit_recalibrated"]["pca_d8_noisyrefit"]["n"]["zero_p975_f1"] == 0.6
+    assert "pca_d10_retro" not in ns["frozen"]
+
+
+def test_guard_band_recall_uses_each_realization_threshold(tmp_path):
+    from scripts.summarize_repeated_noise_additions import guard_band
+    from scripts.run_reserved_calibration import COMPARATORS
+
+    level = S.NOISE_LEVELS.index(S.MAIN_NOISE)
+    d = {"cohort_stratum": np.array(["intermediate_single"] * 5 + ["healthy_inrange"]),
+         "cohort_fault": np.array([*S.FAULTS, "none"])}
+    val = np.stack([np.full(10, 1.0), np.full(10, 3.0)])
+    cohort = np.tile(np.array([0.0, 2.0, 2.0, 4.0, 4.0, 9.0]), (2, 1))
+    (tmp_path / "noise").mkdir()
+    keep = {"clean/val": np.full(10, 1.0), f"{level}/frozen/val": val, f"{level}/frozen/cohort": cohort}
+    for m in COMPARATORS:
+        np.savez(tmp_path / "noise" / f"{m}_0.npz", **keep)
+    for s in S.SEEDS_10:
+        np.savez(tmp_path / "noise" / f"transformer_{s}.npz", **keep,
+                 **{f"{level}/recal/val": val, f"{level}/recal/cohort": cohort})
+    out = guard_band(d, tmp_path)
+    assert out["frozen"]["raw_knn5"]["all"]["mean"] == pytest.approx(0.8)
+    assert out["recalibrated"]["transformer"]["all"]["mean"] == pytest.approx((0.8 + 0.4) / 2)
+    assert out["recalibrated"]["raw_knn5"]["Esr_C"]["mean"] == pytest.approx(0.5)
