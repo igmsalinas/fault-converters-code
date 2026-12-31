@@ -1,0 +1,19 @@
+scripts/generate_mlwa_submission_artifacts.py
+  s_d2455514c0e368::t_b76e28e1e1ad44 1118,1594,1844
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "2eb7d2ff3435344b8ada421bea1873d514cb23fb",
+  "prompts": {},
+  "sessions": {
+    "s_d2455514c0e368": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a2cc1d-1f54-70a2-8bde-c60237673c73",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Ignacio Martin Salinas <ignaciomartinsalinas@gmail.com>"
+    }
+  }
+}
