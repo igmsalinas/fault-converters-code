@@ -1115,7 +1115,7 @@ def build_graphical_abstract() -> None:
         ),
         (
             rf"{_pct(ssa_abl['recall_esrc_single']['mean']*100)}% $\mathrm{{ESR}}_C$ & {_pct(ssa_abl['recall_esrl_single']['mean']*100)}% $\mathrm{{ESR}}_L$ recall",
-            f"vs. {_pct(lw_clean['recall_esrc_single']*100)}% / {_pct(lw_clean['recall_esrl_single']*100)}% Ledoit{CM_EN_DASH}Wolf (0 fault labels)",
+            f"vs. {_pct(lw_clean['recall_esrc_single']*100)}% / {_pct(lw_clean['recall_esrl_single']*100)}% Ledoit{CM_EN_DASH}Wolf (healthy-only training)",
             TEAL,
         ),
         (
@@ -1591,7 +1591,7 @@ Omitted mode & $n$ & \shortstack{Held-out\\ROC-AUC} & \shortstack{Included\\reca
 \setlength{\tabcolsep}{1.8pt}
 \begin{tabular}{@{}lcccccccc@{}}
 \toprule
- & \shortstack{Clean\\FPR} & \shortstack{Clean\\F1} & \shortstack{Clean\\$\mathrm{AP}_{0.05}$} & \shortstack{0.15 dB\\recal. F1} & recal. $\mathrm{AP}_{0.05}$ & \shortstack[l]{Guard-band\\recall (clean,\\frozen)} & \shortstack[l]{Guard-band recall\\at 5\% matched\\FPR (clean)} & \shortstack[l]{Guard-band\\recall (0.15 dB,\\recal.)} \\
+ & \shortstack{Clean\\FPR} & \shortstack{Clean\\F1} & \shortstack{Clean\\$\mathrm{AP}_{0.05}$} & \shortstack{0.15 dB\\recal. F1} & \shortstack{0.15 dB\\recal. $\mathrm{AP}_{0.05}$} & \shortstack[l]{Guard-band\\recall (clean,\\frozen)} & \shortstack[l]{Guard-band recall\\at 5\% matched\\FPR (clean)} & \shortstack[l]{Guard-band\\recall (0.15 dB,\\recal.)} \\
 \midrule
 """
         + "\n".join(t7a_rows)
@@ -1841,7 +1841,7 @@ Detector & Sens. & FPR & PPV & Sens. & FPR & PPV & PPV recal. & Sens. & FPR & PP
 \textit{(b) Load-stratified independent-cohort rates}\par\smallskip
 \begin{tabular}{@{}lcccccc@{}}
 \toprule
- & \multicolumn{2}{c}{Healthy FPR by load (\%)} & \multicolumn{2}{c}{In-band recall by load (\%)} & \multicolumn{2}{c}{PPV at 5\% prev. by load (\%)} \\
+ & \multicolumn{2}{c}{Healthy FPR by load (\%)} & \multicolumn{2}{c}{In-band recall by load (\%)} & \multicolumn{2}{c}{PPV at 5\% prev. (\%)} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
 Detector & \shortstack{$2$--$4\,\Omega$\\ ($n=33$)} & \shortstack{$4$--$8\,\Omega$\\ ($n=67$)} & \shortstack{$2$--$4\,\Omega$\\ ($n=25$)} & \shortstack{$4$--$8\,\Omega$\\ ($n=50$)} & \shortstack{$2$--$4\,\Omega$} & \shortstack{$4$--$8\,\Omega$} \\
 \midrule
