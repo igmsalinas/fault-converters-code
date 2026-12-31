@@ -5,6 +5,7 @@ from __future__ import annotations
 import csv
 import importlib
 import os
+import re
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
@@ -101,39 +102,20 @@ def test_table08_operating_points_full_expected_matrix(generated_tables):
     blocks = _parse_tabular_blocks(tex8)
     assert len(blocks) == 2
     global_rows, load_rows = blocks
+    # 0.15 dB columns: means over 30 noise realizations, recomputed from repeated_noise.csv.
     expected_global = [
-        [
-            r"\textbf{SSA-ratio Transformer (10 seeds)}",
-            "90.0", "2.7", "63.7", "90.6", "6.1", "43.9", "71.4",
-            "78.1", "8.3", "33.1",
-        ],
-        [
-            "Mahalanobis (Ledoit--Wolf)",
-            "82.9", "3.0", "59.2", "100.0", "100.0", "5.0", "37.9",
-            "61.3", "7.0", "31.6",
-        ],
-        [
-            r"PCA (99\% var., $d=4$)",
-            "60.5", "2.0", "61.4", "61.4", "5.0", "39.3", "44.5",
-            "42.7", "5.0", "31.0",
-        ],
-        [
-            r"SSA residual (uniform $L_2$)",
-            "95.7", "6.0", "45.6", "100.0", "100.0", "5.0", "30.9",
-            "88.0", "3.0", "60.7",
-        ],
-        [
-            "SSA residual (healthy RMS)",
-            "76.7", "4.0", "50.2", "76.7", "5.0", "44.7", "57.4",
-            "56.0", "2.0", "59.6",
-        ],
+        [r"\textbf{SSA-ratio Transformer (10 seeds)}", "90", "2.7", "64", "91", "6.4", "43", "59", "78", "8.3", "33"],
+        ["Mahalanobis (Ledoit--Wolf)", "83", "3.0", "59", "100", "100", "5.0", "43", "61", "7.0", "32"],
+        [r"PCA (99\% var., $d=4$)", "60", "2.0", "61", "61", "3.5", "48", "52", "43", "5.0", "31"],
+        [r"SSA residual (uniform $L_2$)", "96", "6.0", "46", "100", "100", "5.0", "53", "88", "3.0", "61"],
+        ["SSA residual (healthy RMS)", "77", "4.0", "50", "77", "5.0", "45", "49", "56", "2.0", "60"],
     ]
+    # Healthy-RMS decisions were not archived per sweep, so that detector is omitted here.
     expected_load = [
-        [r"\textbf{SSA-ratio Transformer (10 seeds)}", "19.7", "2.7", "87.2", "73.6"],
-        ["Mahalanobis (Ledoit--Wolf)", "6.1", "7.5", "72.0", "56.0"],
-        [r"PCA (99\% var., $d=4$)", "9.1", "3.0", "64.0", "32.0"],
-        [r"SSA residual (uniform $L_2$)", "0.0", "4.5", "84.0", "90.0"],
-        ["SSA residual (healthy RMS)", "--", "--", "--", "--"],
+        [r"\textbf{SSA-ratio Transformer (10 seeds)}", "20", "2.7", "87", "74", "19", "59"],
+        ["Mahalanobis (Ledoit--Wolf)", "6.1", "7.5", "72", "56", "38", "28"],
+        [r"PCA (99\% var., $d=4$)", "9.1", "3.0", "64", "32", "27", "36"],
+        [r"SSA residual (uniform $L_2$)", "0", "4.5", "84", "90", "100$^{a}$", "51"],
     ]
     assert global_rows == expected_global
     assert load_rows == expected_load
@@ -142,7 +124,15 @@ def test_table08_operating_points_full_expected_matrix(generated_tables):
     assert "(a) Global operating points" in tex8
     assert "(b) Load-stratified independent-cohort rates" in tex8
     assert "PPV recal." in tex8
-    assert "dashes indicate" in tex8
+    assert "decisions were not archived" in tex8
+    assert "2.2\\% at $2$--$4\\,\\Omega$ ($n=27$)" in tex8
+
+
+def two_figures(value: float) -> str:
+    """Independent statement of the rounding rule for percentages."""
+    if value == 0:
+        return "0"
+    return f"{value:.1f}" if float(f"{value:.1f}") < 10 else f"{value:.0f}"
 
 
 def _parse_table07b_rows(tex: str) -> Dict[str, List[Tuple[str, List[str]]]]:
@@ -203,15 +193,15 @@ def test_table07b_rows_match_unseen_load_holdout_csv(generated_tables):
                 return float(np.mean(values))
 
             expected = [
-                f"{split_mean('unseen_clean', 'fpr_p975') * 100:.1f}\\%",
-                f"{split_mean('unseen_noisy015_recalibrated', 'fpr_p975') * 100:.1f}\\%",
-                f"{split_mean('unseen_clean', 'zero_p975_f1'):.4f}",
-                f"{split_mean('unseen_clean', 'auc_pr_pi05'):.4f}",
-                f"{split_mean('unseen_noisy015_recalibrated', 'zero_p975_f1'):.4f}",
-                f"{split_mean('unseen_noisy015_recalibrated', 'auc_pr_pi05'):.4f}",
-                f"{split_mean('unseen_clean', 'matched_fpr05_recall') * 100:.1f}\\%",
-                f"{split_mean('seen_clean', 'zero_p975_f1'):.4f}",
-                f"{split_mean('unseen_noisy015_recalibrated', 'matched_fpr05_recall') * 100:.1f}\\%",
+                f"{two_figures(split_mean('unseen_clean', 'fpr_p975') * 100)}\\%",
+                f"{two_figures(split_mean('unseen_noisy015_recalibrated', 'fpr_p975') * 100)}\\%",
+                f"{split_mean('unseen_clean', 'zero_p975_f1'):.2f}",
+                f"{split_mean('unseen_clean', 'auc_pr_pi05'):.2f}",
+                f"{split_mean('unseen_noisy015_recalibrated', 'zero_p975_f1'):.2f}",
+                f"{split_mean('unseen_noisy015_recalibrated', 'auc_pr_pi05'):.2f}",
+                f"{two_figures(split_mean('unseen_clean', 'matched_fpr05_recall') * 100)}\\%",
+                f"{split_mean('seen_clean', 'zero_p975_f1'):.2f}",
+                f"{two_figures(split_mean('unseen_noisy015_recalibrated', 'matched_fpr05_recall') * 100)}\\%",
             ]
             actual = [cell.strip().strip("$") for cell in by_label[label]]
             assert actual == expected, f"Mismatch for {scenario}/{detector}"
@@ -227,17 +217,16 @@ def test_table07a_and_table07b_values(generated_tables):
     tex7a = (tables_dir / "table07a_independent_cohort.tex").read_text(encoding="utf-8")
     tex7b = (tables_dir / "table07b_load_holdout.tex").read_text(encoding="utf-8")
     combined = tex7a + tex7b
-    for value in ("0.6596", "0.7544", "0.8257"):
-        assert value in combined
-    assert "0.8257" in tex7a
-    assert "0.6596" in tex7b
-    assert "0.7544" in tex7b
+    assert not re.search(r"0\.\d{3}", combined)
+    assert "$0.83$" in tex7a
+    assert "$0.66$" in tex7b
+    assert "$0.75$" in tex7b
     # Clean columns use frozen detectors; noisy columns use recalibrated thresholds/banks.
     assert "frozen thresholds and reference banks unchanged" in tex7a
     assert r"recal. $\mathrm{AP}_{0.05}$" in tex7a
     assert "FPR rec." in tex7b
     assert r"Rec.@5\% FPR" in tex7b
-    for value in ("44.1\\%", "35.2\\%", "30.3\\%", "22.9\\%", "14.9\\%"):
+    for value in ("44\\%", "35\\%", "30\\%", "23\\%", "15\\%"):
         assert value in tex7b
 
 
@@ -410,3 +399,24 @@ def test_load_only_csv_rows_and_oracle_medians(generated_tables):
         assert float(row["known_load_rel_fault_l2"]) == pytest.approx(
             float(match["known_load_rel_fault_l2"]), abs=1e-6
         )
+
+
+def test_rounding_helpers_and_transformer_false_positives(generated_tables):
+    gen, paper_dir = generated_tables
+    assert [gen._pct(v) for v in (0, 3.571, 9.94, 9.96, 19.697, 100)] == ["0", "3.6", "9.9", "10", "20", "100"]
+    assert [gen._err(v) for v in (0.0952, 0.759, 0.0004, 0)] == ["0.095", "0.76", "$<$0.001", "0"]
+    assert gen._err_pct(0.38) == "0.38" and gen._err_pct(17.2) == "17"
+    assert gen._pval(0.001953125) == "0.002"
+
+    rows = gen._load_csv("ablation_transformer_10seed_zero_label.csv")
+    fps = gen.ablation_false_positives(rows)
+    assert (float(np.mean(fps)), min(fps), max(fps)) == (2.5, 0, 6)
+    broken = [dict(r) for r in rows]
+    for row in broken:
+        if row["regime"] == "tf_physics_ssa_fixed_load":
+            row["zero_p975_precision"] = "0.97"
+            break
+    with pytest.raises(ValueError):
+        gen.ablation_false_positives(broken)
+    tex2 = (paper_dir / "tables" / "table02_variable_load_benchmark.tex").read_text(encoding="utf-8")
+    assert "2.5 (0--6)" in tex2

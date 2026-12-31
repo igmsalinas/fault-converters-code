@@ -1463,8 +1463,7 @@ def plot_fig09_attention_and_jacobian_saliency(
     ax_att.axvspan(0.7, 2.0, color="#fff3cd", alpha=0.55, zorder=0, label="Resonance band (0.7{2.0 kHz)")
     max_att_upper = 1.5
     for rkey, rprefix, col, ls in att_specs:
-        h_mean = float(att_reg[rkey]["normalized_entropy"]["mean"])
-        rlbl = f"{rprefix}, entropy {h_mean:.4f}"
+        rlbl = rprefix
         mean_p = 100.0 * np.array(att_reg[rkey]["mean_key_profile_across_seeds"], dtype=float)
         std_p = 100.0 * np.array(att_reg[rkey]["std_key_profile_across_seeds"], dtype=float)
         max_att_upper = max(max_att_upper, float(np.max(mean_p + std_p)))
@@ -1511,7 +1510,7 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_BURG,
         ls="--",
         lw=2.0,
-        label=rf"Reconstruction-only (MSE): ${res_mse:.2f}\times$ in band",
+        label=rf"Reconstruction-only (MSE): ${res_mse:.2g}\times$ in band",
         zorder=3,
     )
     ax_sal.plot(
@@ -1520,7 +1519,7 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_TERRA,
         ls=":",
         lw=1.8,
-        label=rf"Heuristic negatives: ${res_heur:.2f}\times$ in band",
+        label=rf"Heuristic negatives: ${res_heur:.2g}\times$ in band",
         zorder=3,
     )
     ax_sal.plot(
@@ -1529,7 +1528,7 @@ def plot_fig09_attention_and_jacobian_saliency(
         color=COL_SSA,
         ls="-",
         lw=2.5,
-        label=rf"SSA-ratio Transformer: ${res_ssa_all:.2f}\times$ in band",
+        label=rf"SSA-ratio Transformer: ${res_ssa_all:.2g}\times$ in band",
         zorder=5,
     )
     ax_sal.plot(

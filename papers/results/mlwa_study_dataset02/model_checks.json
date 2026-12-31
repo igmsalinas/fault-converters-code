@@ -1,0 +1,115 @@
+{
+  "model_error": {
+    "full_band_pct": 0.09524731419532959,
+    "band_20_50khz_pct": 11.01880463405347,
+    "n_20_50khz": 15,
+    "band_20_50khz_without_last_two_pct": 2.702921760510373,
+    "last_two_hz": [
+      46987.27989,
+      50000.0
+    ],
+    "last_two_pct": [
+      33.04515618638721,
+      151.37800786459312
+    ],
+    "below_20khz_pct": 0.09451275363223108,
+    "ideal_static_gain_pct": 4.032723462029399,
+    "all_losses_removed_pct": 22.813401499282097
+  },
+  "damping_ratio": {
+    "2ohm": 0.38588190464485633,
+    "8ohm": 0.13130507328952257
+  },
+  "fit_with_and_without_last_two_points": {
+    "uniform_101": {
+      "threshold": 0.00047835635735374456,
+      "f1": 0.9640287769784173,
+      "fp_clean": 6,
+      "fp_frozen_015db": 100,
+      "last_two_share_healthy_pct": 4.0170437786246325
+    },
+    "uniform_99": {
+      "threshold": 0.00047688019582722423,
+      "f1": 0.9640287769784173,
+      "fp_clean": 6,
+      "fp_frozen_015db": 100
+    },
+    "healthy_rms_101": {
+      "threshold": 0.12799967455762157,
+      "f1": 0.8586666666666667,
+      "fp_clean": 4,
+      "fp_frozen_015db": 5,
+      "last_two_share_healthy_pct": 87.02742436213904
+    },
+    "healthy_rms_99": {
+      "threshold": 0.010208854622103195,
+      "f1": 0.8972431077694235,
+      "fp_clean": 10,
+      "fp_frozen_015db": 100
+    }
+  },
+  "fault_size_by_load": {
+    "Esr_L_2ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 10.74418486538618,
+      "full_sweep_pct": 14.869142188813637
+    },
+    "Esr_L_4ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 6.531844491526452,
+      "full_sweep_pct": 18.80859722501914
+    },
+    "Esr_L_8ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 4.5474945602297145,
+      "full_sweep_pct": 26.761022816510415
+    },
+    "Rds_1_2ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 2.4877899988999266,
+      "full_sweep_pct": 2.9867634940817687
+    },
+    "Rds_1_4ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 1.3409147339856404,
+      "full_sweep_pct": 3.0576184312806833
+    },
+    "Rds_1_8ohm": {
+      "n": 6,
+      "dc_100_400hz_pct": 0.7594462598891655,
+      "full_sweep_pct": 4.330505510409846
+    }
+  },
+  "negative_size": {
+    "heuristic": {
+      "n": 99000,
+      "median": 5.442082139672831,
+      "p95": 279.3221847962095,
+      "median_by_operation": {
+        "spike": 2.142610043189813,
+        "dropout": 5.000605739311115,
+        "amplitude_shift": 14.994434472357351,
+        "phase_shift": 49.91655369777486,
+        "resonance_shift": 5.007486820343144,
+        "resonance_add": 286.2696569786767,
+        "oscillation": 4.152573863063747,
+        "slope_change": 0.20289360428020436,
+        "capacitor_degradation": 3.9247159994992264,
+        "inductor_saturation": 5.175619366733244,
+        "switch_degradation": 12.50623939480925
+      }
+    },
+    "ssa_ratio": {
+      "n": 45000,
+      "median": 3.5697278887072637,
+      "p95": 15.959983478846134,
+      "median_by_operation": {
+        "capacitor_esr": 1.2525095522244167,
+        "capacitance_drop": 9.956319948314665,
+        "inductor_saturation": 11.917815550033039,
+        "inductor_esr": 3.5697278887072637,
+        "switch_degradation": 0.5972137910428674
+      }
+    }
+  }
+}

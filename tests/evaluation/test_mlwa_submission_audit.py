@@ -2,7 +2,17 @@
 
 from __future__ import annotations
 
-from scripts.audit_mlwa_submission import PAPER_DIR, _strip_tex_for_wordcount, run_audit
+import shutil
+
+from scripts.audit_mlwa_submission import (
+    PAPER_DIR,
+    _strip_tex_for_wordcount,
+    check_score_precision,
+    check_statements,
+    check_tables_match_generator,
+    expected_statements,
+    run_audit,
+)
 
 
 def test_strip_tex_preserves_formatted_prose_words():
@@ -45,6 +55,7 @@ def test_mlwa_submission_audit_passes_when_paper_present():
 def test_paired_ratio_table_uses_homogeneous_inband_recalls():
     from scripts.generate_mlwa_submission_artifacts import (
         _load_csv,
+        _pct,
         compute_paired_inband_recalls,
     )
 
@@ -89,6 +100,36 @@ def test_paired_ratio_table_uses_homogeneous_inband_recalls():
             cols = [c.strip().rstrip(r"\\").strip() for c in line.split("&")]
             assert len(cols) == 11
             tf_exp, lw_exp, ssa_exp = compute_paired_inband_recalls(rows, mode_key, load_val)
-            assert cols[8] == f"{tf_exp:.1f}"
-            assert cols[9] == f"{lw_exp:.1f}"
-            assert cols[10] == f"{ssa_exp:.1f}"
+            assert cols[8] == _pct(tf_exp)
+            assert cols[9] == _pct(lw_exp)
+            assert cols[10] == _pct(ssa_exp)
+
+
+def test_audit_rejects_a_changed_number_in_the_text():
+    statements = expected_statements()
+    documents = {name: "" for name, _, _ in statements}
+    for name, _, fragment in statements:
+        documents[name] += fragment + "\n"
+    assert check_statements(documents, statements) == []
+    documents["main.tex"] = documents["main.tex"].replace("from 0.69 to 0.94", "from 0.69 to 0.95")
+    errors = check_statements(documents, statements)
+    assert len(errors) == 1 and "abstract F1 gain" in errors[0]
+
+
+def test_audit_rejects_a_changed_table_cell(tmp_path):
+    if not (PAPER_DIR / "tables").exists():
+        return
+    shutil.copytree(PAPER_DIR / "tables", tmp_path / "tables")
+    assert check_tables_match_generator(tmp_path) == []
+    path = tmp_path / "tables" / "table03_10seed_ablation.tex"
+    path.write_text(path.read_text(encoding="utf-8").replace("0.94", "0.95", 1), encoding="utf-8")
+    assert check_tables_match_generator(tmp_path) == [
+        "Table differs from the archived results: table03_10seed_ablation.tex"
+    ]
+
+
+def test_audit_rejects_over_precise_scores():
+    allowed = {"main.tex": r"error of $0.095\%$ and $p = 0.002$ with F1 of 0.94"}
+    assert check_score_precision(allowed) == []
+    assert len(check_score_precision({"main.tex": "F1 of 0.9417"})) == 1
+    assert len(check_score_precision({"main.tex": "AP of 0.901"})) == 1
